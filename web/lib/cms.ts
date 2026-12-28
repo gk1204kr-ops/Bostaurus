@@ -78,6 +78,8 @@ export interface CmsSection {
   description: string | null;
   icon: string | null;
   imageUrl: string | null;
+  ctaLabel?: string | null;
+  ctaHref?: string | null;
 }
 
 export interface CmsSector {
@@ -143,30 +145,37 @@ export interface CmsFaq {
   category: string;
 }
 
+export interface PublicTestVersion {
+  id: string;
+  versionNumber: number;
+  description: string | null;
+  sampleType: { code: string; name: string; defaultUnit: string | null };
+  sampleQuantity: string | null;
+  sampleQuantityUnit: string | null;
+  customerInstructions: string | null;
+  turnaroundHours: number | null;
+  methodReference: string | null;
+  parameters: Array<{
+    code: string;
+    name: string;
+    unit: string | null;
+    resultType: string;
+  }>;
+}
+
 export interface PublicTestItem {
   id: string;
   code: string;
   name: string;
   imageUrl: string | null;
   category: { id: string; code: string; name: string; description?: string | null };
-  currentVersion: {
-    id: string;
-    versionNumber: number;
-    description: string | null;
-    sampleType: { code: string; name: string; defaultUnit: string | null };
-    sampleQuantity: string | null;
-    sampleQuantityUnit: string | null;
-    customerInstructions: string | null;
-    turnaroundHours: number | null;
-    methodReference: string | null;
-    parameters: Array<{
-      code: string;
-      name: string;
-      unit: string | null;
-      resultType: string;
-    }>;
-  } | null;
+  currentVersion?: PublicTestVersion | null;
+  versions?: PublicTestVersion[];
   currentPrice: { amount: string; currency: string } | null;
+}
+
+export function resolveTestVersion(test: PublicTestItem): PublicTestVersion | null {
+  return test.currentVersion ?? test.versions?.[0] ?? null;
 }
 
 export interface PublicPackageItem {
@@ -279,7 +288,20 @@ export async function fetchPublicCms(): Promise<CmsBundle> {
     });
     if (!res.ok) return FALLBACK_BUNDLE;
     const json = (await res.json()) as { success?: boolean; data?: CmsBundle };
-    if (json.success && json.data) return json.data;
+    if (json.success && json.data) {
+      const apiPlatformUrl = json.data.settings.platformUrl?.trim() ?? "";
+      const effectivePlatformUrl =
+        !apiPlatformUrl || (apiPlatformUrl.includes("localhost") && !baseUrl.includes("localhost"))
+          ? baseUrl
+          : apiPlatformUrl;
+      return {
+        ...json.data,
+        settings: {
+          ...json.data.settings,
+          platformUrl: effectivePlatformUrl,
+        },
+      };
+    }
     return FALLBACK_BUNDLE;
   } catch {
     return FALLBACK_BUNDLE;

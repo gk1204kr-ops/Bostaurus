@@ -152,6 +152,7 @@ abstract interface class ReportRepository {
   Future<ReportPage> list({int page = 1});
   Future<CustomerReport> detail(String id);
   Future<String> downloadAndOpen(String id, String reportNumber, int version);
+  Future<String> downloadOnly(String id, String reportNumber, int version);
 }
 
 class ApiReportRepository implements ReportRepository {
@@ -170,8 +171,7 @@ class ApiReportRepository implements ReportRepository {
     await api.get('/reports/${Uri.encodeComponent(id)}', auth: true),
   );
 
-  @override
-  Future<String> downloadAndOpen(
+  Future<File> _fetchToCache(
     String id,
     String reportNumber,
     int version,
@@ -189,6 +189,16 @@ class ApiReportRepository implements ReportRepository {
       '${directory.path}${Platform.pathSeparator}$safeNumber-v$version.pdf',
     );
     await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
+  @override
+  Future<String> downloadAndOpen(
+    String id,
+    String reportNumber,
+    int version,
+  ) async {
+    final file = await _fetchToCache(id, reportNumber, version);
     try {
       await _channel.invokeMethod<void>('openPdf', {'path': file.path});
     } on PlatformException catch (error) {
@@ -204,5 +214,33 @@ class ApiReportRepository implements ReportRepository {
       );
     }
     return file.path;
+  }
+
+  @override
+  Future<String> downloadOnly(
+    String id,
+    String reportNumber,
+    int version,
+  ) async {
+    final file = await _fetchToCache(id, reportNumber, version);
+    final fileName = file.uri.pathSegments.last;
+    try {
+      final savedLabel = await _channel.invokeMethod<String>('savePdf', {
+        'path': file.path,
+        'fileName': fileName,
+      });
+      return savedLabel ?? 'Downloads/$fileName';
+    } on PlatformException catch (error) {
+      throw ApiException(
+        ApiErrorKind.other,
+        error.message ?? 'Could not save PDF to Downloads.',
+        code: error.code,
+      );
+    } on MissingPluginException {
+      throw const ApiException(
+        ApiErrorKind.other,
+        'PDF download is unavailable on this device.',
+      );
+    }
   }
 }

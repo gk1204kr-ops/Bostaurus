@@ -45,27 +45,40 @@ const kindConfig = {
   faqs: { delegate: "cmsFaq", schema: cmsFaqSchema, searchFields: ["question", "answer", "category"] },
 } as const;
 
+let cmsInitializedPromise: Promise<void> | null = null;
+
 export async function ensureCmsInitialized(db: DbClient) {
-  const existingSettings = await db.cmsSiteSettings.findUnique({ where: { id: "default" } });
-  if (!existingSettings) {
-    await db.cmsSiteSettings.create({ data: DEFAULT_SITE_SETTINGS });
+  if (cmsInitializedPromise) {
+    return cmsInitializedPromise;
   }
-  const defaultsByCollection: Array<[string, Array<Record<string, unknown>>]> = [
-    ["cmsBanner", DEFAULT_BANNERS],
-    ["cmsSection", DEFAULT_SECTIONS],
-    ["cmsSector", DEFAULT_SECTORS],
-    ["cmsBlogPost", DEFAULT_BLOG_POSTS],
-    ["cmsNewsArticle", DEFAULT_NEWS],
-    ["cmsResource", DEFAULT_RESOURCES],
-    ["cmsCertification", DEFAULT_CERTIFICATIONS],
-    ["cmsFaq", DEFAULT_FAQS],
-  ];
-  for (const [delegate, items] of defaultsByCollection) {
-    const count = await db[delegate].count();
-    if (count === 0) {
-      await db[delegate].createMany({ data: items, skipDuplicates: true });
+  cmsInitializedPromise = (async () => {
+    const existingSettings = await db.cmsSiteSettings.findUnique({ where: { id: "default" } });
+    if (!existingSettings) {
+      await db.cmsSiteSettings.create({ data: DEFAULT_SITE_SETTINGS });
     }
-  }
+    const defaultsByCollection: Array<[string, Array<Record<string, unknown>>]> = [
+      ["cmsBanner", DEFAULT_BANNERS],
+      ["cmsSection", DEFAULT_SECTIONS],
+      ["cmsSector", DEFAULT_SECTORS],
+      ["cmsBlogPost", DEFAULT_BLOG_POSTS],
+      ["cmsNewsArticle", DEFAULT_NEWS],
+      ["cmsResource", DEFAULT_RESOURCES],
+      ["cmsCertification", DEFAULT_CERTIFICATIONS],
+      ["cmsFaq", DEFAULT_FAQS],
+    ];
+    await Promise.all(
+      defaultsByCollection.map(async ([delegate, items]) => {
+        const count = await db[delegate].count();
+        if (count === 0) {
+          await db[delegate].createMany({ data: items, skipDuplicates: true });
+        }
+      }),
+    );
+  })().catch((err) => {
+    cmsInitializedPromise = null;
+    throw err;
+  });
+  return cmsInitializedPromise;
 }
 
 export async function getSiteSettings(db: DbClient) {

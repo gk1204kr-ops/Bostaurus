@@ -635,7 +635,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     retry: () => ref.invalidate(bookingPaymentsProvider(widget.id)),
     data: (payments) {
       final paid =
-          booking.status == 'CONFIRMED' ||
+          ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].contains(booking.status) ||
           payments.any((item) => item.status == 'PAID');
       final exception = payments.any((item) => item.exception);
       final preparing = payments.any((item) => item.status == 'CREATED');

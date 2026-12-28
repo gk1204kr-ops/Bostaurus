@@ -550,6 +550,33 @@ export async function assignParameter(
     },
   );
 }
+export async function removeAssignedParameter(
+  db: PrismaClient,
+  actorId: string,
+  versionId: string,
+  parameterId: string,
+  requestId: string,
+) {
+  return mutation(
+    db,
+    actorId,
+    "CATALOGUE:UPDATE",
+    "TEST_PARAMETER_REMOVED",
+    "TestVersion",
+    versionId,
+    requestId,
+    async (tx) => {
+      const version = await tx.testVersion.findUnique({ where: { id: versionId } });
+      if (!version) throw new AppError("NOT_FOUND");
+      if (version.status !== "DRAFT") throw new AppError("CONFLICT");
+      const existing = await tx.testParameter.findFirst({
+        where: { id: parameterId, testVersionId: versionId },
+      });
+      if (!existing) throw new AppError("NOT_FOUND");
+      return tx.testParameter.delete({ where: { id: parameterId } });
+    },
+  );
+}
 export async function addTestPrice(
   db: PrismaClient,
   actorId: string,
@@ -789,6 +816,32 @@ export async function addPackageItem(
       if (!(await tx.test.findUnique({ where: { id: input.testId } })))
         throw new AppError("NOT_FOUND");
       return tx.testPackageItem.create({ data: { packageId, ...input } });
+    },
+  );
+}
+export async function removePackageItem(
+  db: PrismaClient,
+  actorId: string,
+  packageId: string,
+  testId: string,
+  requestId: string,
+) {
+  return mutation(
+    db,
+    actorId,
+    "PACKAGE:MANAGE",
+    "TEST_PACKAGE_ITEM_REMOVED",
+    "TestPackage",
+    packageId,
+    requestId,
+    async (tx) => {
+      const item = await tx.testPackageItem.findFirst({
+        where: { packageId, testId },
+      });
+      if (!item) throw new AppError("NOT_FOUND");
+      return tx.testPackageItem.delete({
+        where: { packageId_testId: { packageId, testId } },
+      });
     },
   );
 }

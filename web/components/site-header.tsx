@@ -3,24 +3,31 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Icon } from "./icon";
 import type { CmsSiteSettings } from "@/lib/cms";
+import { readBasket, subscribeBasket } from "@/lib/portal";
 
 const links = [
   ["/", "Home"],
-  ["/about", "About Us"],
   ["/services", "Services"],
-  ["/sectors", "Sectors We Serve"],
-  ["/certifications", "Certifications"],
-  ["/news", "News"],
-  ["/resources", "Resources"],
-  ["/blog", "Blog"],
+  ["/packages", "Packages"],
+  ["/serviceability", "Serviceability"],
+  ["/portal/bookings", "My Bookings"],
+  ["/portal/reports", "Reports"],
+  ["/about", "About Us"],
   ["/contact", "Contact Us"],
 ] as const;
 
 export function SiteHeader({ settings }: { settings: CmsSiteSettings }) {
   const pathname = usePathname();
-  const platformUrl = (settings.platformUrl || "http://localhost:3000").replace(/\/+$/, "");
+  const [basketCount, setBasketCount] = useState(0);
+
+  useEffect(() => {
+    setBasketCount(readBasket().length);
+    return subscribeBasket((items) => setBasketCount(items.length));
+  }, []);
+
   const parts = settings.brandName.trim().split(/\s+/);
   const firstWord = parts[0] || "BOSTAURUS";
   const restWords = parts.slice(1).join(" ") || "LAB";
@@ -49,9 +56,14 @@ export function SiteHeader({ settings }: { settings: CmsSiteSettings }) {
             </Link>
           ))}
         </nav>
-        <a className="login-button" href={`${platformUrl}/login`} target="_blank" rel="noreferrer">
-          Login / Sign Up
-        </a>
+        <div className="header-actions">
+          <Link className="basket-cta-pill" href="/basket">
+            Basket ({basketCount})
+          </Link>
+          <Link className="login-button" href="/portal/login">
+            Customer Portal
+          </Link>
+        </div>
         <details className="mobile-nav">
           <summary aria-label="Open navigation">
             <Icon name="menu" />
@@ -66,9 +78,9 @@ export function SiteHeader({ settings }: { settings: CmsSiteSettings }) {
                 {label}
               </Link>
             ))}
-            <a href={`${platformUrl}/login`} target="_blank" rel="noreferrer">
-              Login / Sign Up
-            </a>
+            <Link href="/basket">Basket ({basketCount})</Link>
+            <Link href="/portal/profile">My Profile</Link>
+            <Link href="/portal/login">Customer Login / Sign Up</Link>
           </nav>
         </details>
       </div>

@@ -1280,7 +1280,7 @@ export const MODEL_LIST: ModelMeta[] = [
     dateFields: ["windowStartedAt", "expiresAt", "updatedAt"],
     defaults: { count: 1 },
     relations: {},
-    indexes: [{ key: { expiresAt: 1 } }],
+    indexes: [{ key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } }],
   },
   // --- CMS Collections ---
   {

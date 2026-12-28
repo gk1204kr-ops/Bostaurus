@@ -137,7 +137,6 @@ export async function loadAccess(
         ...new Set([
           ...rolePermissions,
           ...(globalZoneAccess ? allPermissions : []),
-          ...(activeRoles.includes("ADMIN") ? ["CMS:VIEW", "CMS:MANAGE"] : []),
         ]),
       ],
     };
@@ -165,7 +164,6 @@ export async function loadAccess(
           .filter(({ role }) => role.isActive && dto.roles.includes(role.code))
           .flatMap(({ role }) => role.permissions.map(({ permission }) => permission.code)),
         ...(globalZoneAccess ? allPermissions : []),
-        ...(dto.roles.includes("ADMIN") ? ["CMS:VIEW", "CMS:MANAGE"] : []),
       ]),
     ],
   };

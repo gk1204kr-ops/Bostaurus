@@ -55,6 +55,16 @@ export function CmsSubnav({ activeHref }: { activeHref: string }) {
         for Blog/News/Sector cards. Uploaded images are saved directly to Cloudinary — click{" "}
         <strong>Save / Publish</strong> to push live to the public website &amp; Android app.
       </div>
+      <div className="cms-help-banner" style={{ marginTop: 8 }}>
+        <strong>Managing Public Services Page (`/services`):</strong> Live service categories,
+        individual lab tests, pricing, and bundled packages are managed dynamically in{" "}
+        <Link href="/admin/catalogue/categories">Categories</Link>,{" "}
+        <Link href="/admin/catalogue/tests">Tests</Link>,{" "}
+        <Link href="/admin/catalogue/packages">Packages</Link>, and{" "}
+        <Link href="/admin/catalogue/pricing">Pricing</Link>. Highlighted service showcase cards can
+        also be added under <strong>Promo Banners &amp; Sections → Homepage &amp; About Sections
+        (Service Highlight)</strong>.
+      </div>
     </div>
   );
 }

@@ -130,16 +130,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                       <div key="a" className="actions">
                         <Link href={`/admin/reports/${report.id}`}>
                           <Icon name="eye" className="btn-icon" />
-                          <span>Open</span>
+                          <span>Details</span>
                         </Link>
                         {report.currentVersion && (
-                          <a
-                            href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(report.currentVersion.id)}`}
-                            download
-                          >
-                            <Icon name="download" className="btn-icon" />
-                            <span>Download PDF</span>
-                          </a>
+                          <>
+                            <a
+                              href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(report.currentVersion.id)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <Icon name="eye" className="btn-icon" />
+                              <span>Open PDF</span>
+                            </a>
+                            <a
+                              href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(report.currentVersion.id)}&download=1`}
+                              download={`${report.reportNumber}-v${report.currentVersion.versionNumber}.pdf`}
+                            >
+                              <Icon name="download" className="btn-icon" />
+                              <span>Download PDF</span>
+                            </a>
+                          </>
                         )}
                       </div>,
                     ],

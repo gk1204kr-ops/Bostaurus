@@ -141,7 +141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((b) => !['CANCELLED', 'EXPIRED'].contains(b.status))
         .firstOrNull;
     final unreadCount =
-        ref.watch(notificationsProvider(1)).valueOrNull?.unreadCount ?? 0;
+        ref.watch(notificationsProvider(1)).valueOrNull?.unread ?? 0;
     final basket = ref.watch(basketProvider);
 
     final name = customer?.fullName?.trim() ?? '';
@@ -246,6 +246,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Basket',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white.withValues(alpha: 0.14),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => context.push('/basket'),
+                              icon: basket.isNotEmpty
+                                  ? Badge.count(
+                                      count: basket.length,
+                                      child: const Icon(Icons.shopping_bag_outlined),
+                                    )
+                                  : const Icon(Icons.shopping_bag_outlined),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
                               tooltip: 'Notifications',
                               style: IconButton.styleFrom(
                                 backgroundColor: Colors.white.withValues(alpha: 0.14),
@@ -281,7 +296,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           shadowColor: Colors.black26,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => context.go('/tests'),
+                            onTap: () {
+                              ref.read(testQueryProvider.notifier).state = const TestQuery();
+                              context.go('/tests');
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -364,7 +382,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           subtitle: 'Soil, Feed & Water',
                           icon: Icons.biotech_rounded,
                           color: BostaurusTheme.blue,
-                          onTap: () => context.go('/tests'),
+                          onTap: () {
+                            ref.read(testQueryProvider.notifier).state = const TestQuery();
+                            context.go('/tests');
+                          },
                         ),
                         _QuickTile(
                           title: 'Health Packages',
@@ -491,7 +512,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // Visual Categories Grid
                     SectionHeading(
                       'Browse by Category',
-                      onTap: () => context.go('/tests'),
+                      onTap: () {
+                        ref.read(testQueryProvider.notifier).state = const TestQuery();
+                        context.go('/tests');
+                      },
                     ),
                     AsyncPanel<List<Category>>(
                       value: ref.watch(categoriesProvider),
@@ -1125,48 +1149,4 @@ class HomeEmpty extends StatelessWidget {
     ),
     child: Text(message),
   );
-}
-
-class HomeAction extends StatelessWidget {
-  const HomeAction({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-    super.key,
-  });
-  final String title, subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => InteractiveScaleCard(
-    padding: const EdgeInsets.all(14),
-    onTap: onTap,
-    child: Row(
-      children: [
-        CircleAvatar(
-          backgroundColor: BostaurusTheme.navy,
-          radius: 20,
-          child: Icon(icon, color: Colors.white, size: 22),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class AgricultureBanner extends StatelessWidget {
-  const AgricultureBanner({super.key});
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
 }

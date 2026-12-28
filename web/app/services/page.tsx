@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Catalogue } from "@/components/catalogue";
 import { Icon } from "@/components/icon";
@@ -34,10 +35,12 @@ export default async function ServicesPage({
 }) {
   const [cms, params] = await Promise.all([fetchPublicCms(), searchParams]);
   const rawCategory = typeof params.category === "string" ? params.category.trim() : "";
-  const validCategory = cms.catalogue.categories.some(
+  const matchedCat = cms.catalogue.categories.find(
     (c) => c.code === rawCategory || c.id === rawCategory,
   );
-  const initialCategory = validCategory ? rawCategory : "all";
+  const initialCategory = matchedCat ? matchedCat.code : "all";
+  const initialView = params.view === "packages" ? "packages" : "tests";
+  const serviceHighlights = cms.sections.filter((s) => s.kind === "SERVICE_HIGHLIGHT");
 
   return (
     <main>
@@ -54,16 +57,50 @@ export default async function ServicesPage({
         {cms.catalogue.categories.length > 0 && (
           <div className="service-category-grid">
             {cms.catalogue.categories.map((cat) => (
-              <a className="service-card" href="#catalogue-browser" key={cat.id}>
+              <Link
+                className={`service-card${initialCategory === cat.code ? " is-selected" : ""}`}
+                href={`/services?category=${encodeURIComponent(cat.code)}#catalogue-browser`}
+                key={cat.id}
+              >
                 <ServiceIcon service={mapIcon(cat.code + " " + cat.name)} />
                 <span className="service-card-copy">
                   <strong>{cat.name}</strong>
                   <small>{cat.description || "Laboratory analytical testing"}</small>
                 </span>
-              </a>
+              </Link>
             ))}
           </div>
         )}
+
+        {serviceHighlights.length > 0 && (
+          <div className="service-highlights-grid">
+            {serviceHighlights.map((item) => (
+              <article key={item.id} className="service-highlight-card">
+                {item.imageUrl && (
+                  <div className="service-highlight-img">
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.title}
+                      fill
+                      sizes="(max-width: 760px) 100vw, 33vw"
+                    />
+                  </div>
+                )}
+                <div className="service-highlight-body">
+                  {item.subtitle && <small>{item.subtitle}</small>}
+                  <h3>{item.title}</h3>
+                  {item.description && <p>{item.description}</p>}
+                  {item.ctaLabel && (
+                    <Link className="view-detail-btn" href={item.ctaHref || "#catalogue-browser"}>
+                      {item.ctaLabel} <Icon name="arrow" size={16} />
+                    </Link>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
         <div id="catalogue-browser">
           <Catalogue
             categories={cms.catalogue.categories}
@@ -71,6 +108,7 @@ export default async function ServicesPage({
             packages={cms.catalogue.packages}
             platformUrl={cms.settings.platformUrl}
             initialCategory={initialCategory}
+            initialView={initialView}
           />
         </div>
         <article className="custom-test" id="custom-test">

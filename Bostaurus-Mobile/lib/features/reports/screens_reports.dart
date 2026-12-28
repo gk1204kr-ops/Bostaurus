@@ -132,11 +132,12 @@ class ReportDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
-  bool _downloading = false;
+  bool _opening = false;
+  bool _saving = false;
 
-  Future<void> _download(CustomerReport report) async {
-    if (_downloading) return;
-    setState(() => _downloading = true);
+  Future<void> _open(CustomerReport report) async {
+    if (_opening || _saving) return;
+    setState(() => _opening = true);
     try {
       await ref
           .read(reportRepositoryProvider)
@@ -148,7 +149,30 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     } catch (error) {
       if (mounted) showError(context, error);
     } finally {
-      if (mounted) setState(() => _downloading = false);
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  Future<void> _download(CustomerReport report) async {
+    if (_opening || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final location = await ref
+          .read(reportRepositoryProvider)
+          .downloadOnly(
+            report.id,
+            report.reportNumber,
+            report.version.versionNumber,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Report saved: $location')),
+        );
+      }
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -180,12 +204,21 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
               'Published ${MaterialLocalizations.of(context).formatMediumDate(report.version.publishedAt.toLocal())} · Version ${report.version.versionNumber}',
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _downloading ? null : () => _download(report),
-              icon: const Icon(Icons.download_outlined),
-              label: Text(
-                _downloading ? 'Opening report…' : 'Download and open PDF',
-              ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: (_opening || _saving) ? null : () => _open(report),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: Text(_opening ? 'Opening PDF…' : 'Open PDF'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: (_opening || _saving) ? null : () => _download(report),
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(_saving ? 'Downloading…' : 'Download PDF'),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             Text('Results', style: Theme.of(context).textTheme.titleLarge),

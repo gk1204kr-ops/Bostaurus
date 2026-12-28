@@ -46,7 +46,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               StateMessage(
                 icon: Icons.notifications_off_outlined,
                 title: 'Could not load notifications',
-                message: 'Please try again.',
+                message: errorMessage(error),
                 action: 'Retry',
                 onAction: () =>
                     ref.invalidate(notificationsProvider(currentPage)),

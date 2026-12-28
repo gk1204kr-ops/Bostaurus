@@ -132,13 +132,16 @@ export const getProfile = customerDto;
 export async function updateProfile(db: PrismaClient, userId: string, raw: unknown) {
   const input = parseInput(profileSchema, raw);
   try {
-    await db.$transaction([
-      db.customerProfile.update({ where: { userId }, data: input }),
-      db.user.update({
-        where: { id: userId },
-        data: { name: input.fullName, email: input.email },
-      }),
-    ]);
+    await db.$transaction(
+      async (tx) => {
+        await tx.customerProfile.update({ where: { userId }, data: input });
+        await tx.user.update({
+          where: { id: userId },
+          data: { name: input.fullName, email: input.email },
+        });
+      },
+      { maxWait: 30000, timeout: 30000 },
+    );
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002")
       throw new AppError("CONFLICT");
@@ -248,8 +251,12 @@ export async function serviceability(db: PrismaClient, postalCode: string) {
     : { serviceable: false };
 }
 export async function listServiceAreas(db: PrismaClient, actorId: string) {
-  authorize(await loadAccess(db, actorId), "SERVICEABILITY:VIEW");
+  const actor = await loadAccess(db, actorId);
+  authorize(actor, "SERVICEABILITY:VIEW");
   return db.zoneServiceArea.findMany({
+    where: actor!.globalZoneAccess
+      ? {}
+      : { zoneId: { in: actor!.zones.filter((zone) => zone.isActive).map((zone) => zone.id) } },
     include: { zone: { select: { code: true, name: true } } },
     orderBy: { postalCode: "asc" },
   });

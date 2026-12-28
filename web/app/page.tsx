@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Icon, type IconName } from "@/components/icon";
+import { HomeCataloguePreview } from "@/components/home-catalogue-preview";
 import { ServiceIcon } from "@/components/service-icon";
 import { testingServices, type ServiceKey } from "@/components/service-catalogue";
 import { TrackSampleCard } from "@/components/track-sample-card";
@@ -144,7 +145,7 @@ export default async function HomePage() {
       )}
 
       <section className="home-section shell" aria-labelledby="services-heading">
-        <div className="section-heading-line">
+          <div className="section-heading-line">
           <div>
             <h2 id="services-heading">{settings.homeServicesTitle || "Our Testing Services"}</h2>
             <p>
@@ -152,13 +153,13 @@ export default async function HomePage() {
                 "Comprehensive testing solutions for agriculture, animal nutrition and feed industries."}
             </p>
           </div>
-          <Link href="/services">View All Services</Link>
+          <Link href="/services#catalogue-browser">View All Categories</Link>
         </div>
         <div className="home-service-grid">
           {serviceCategories.map((service) => (
             <Link
               className="service-card"
-              href={`/services?category=${encodeURIComponent(service.code)}`}
+              href={`/services?category=${encodeURIComponent(service.code)}#catalogue-browser`}
               key={service.code}
             >
               <ServiceIcon service={service.key} />
@@ -170,6 +171,8 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      <HomeCataloguePreview tests={catalogue.tests} packages={catalogue.packages} />
 
       {steps.length > 0 && (
         <section className="process-band shell" aria-labelledby="process-heading">

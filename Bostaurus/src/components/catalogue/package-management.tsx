@@ -12,11 +12,13 @@ type Package = {
   id: string;
   code: string;
   name: string;
-  tests: { code: string; name: string }[];
+  description?: string | null;
+  isActive?: boolean;
+  tests: { id?: string; code: string; name: string }[];
   currentPrice: { amount: string | null; currency: string } | null;
 };
 
-async function write(path: string, method: string, body: unknown) {
+async function write(path: string, method: string, body?: unknown) {
   await writeCatalogue(path, method, body);
 }
 
@@ -33,6 +35,7 @@ export function PackageManagement({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingPkg, setEditingPkg] = useState<Package | null>(null);
   const [activePackage, setActivePackage] = useState<Package | null>(null);
   const router = useRouter();
 
@@ -56,20 +59,27 @@ export function PackageManagement({
       {message && <p role="status">{message}</p>}
       {canManage && (
         <section className="overview-panel management-panel">
-          <h2>Create package</h2>
+          <h2>{editingPkg ? `Edit package — ${editingPkg.name}` : "Create package"}</h2>
           <form
+            key={editingPkg?.id ?? "new"}
             className="form-stack"
             onSubmit={(event: FormEvent<HTMLFormElement>) => {
               event.preventDefault();
               const form = event.currentTarget;
               const data = new FormData(form);
               void submit(
-                () =>
-                  write("packages", "POST", {
-                    code: data.get("code"),
-                    name: data.get("name"),
-                    description: data.get("description") || null,
-                  }),
+                async () => {
+                  await write(
+                    editingPkg ? `packages/${editingPkg.id}` : "packages",
+                    editingPkg ? "PATCH" : "POST",
+                    {
+                      code: String(data.get("code") ?? "").trim(),
+                      name: String(data.get("name") ?? "").trim(),
+                      description: String(data.get("description") ?? "").trim() || null,
+                    },
+                  );
+                  setEditingPkg(null);
+                },
                 form,
               );
             }}
@@ -83,18 +93,37 @@ export function PackageManagement({
                   minLength={2}
                   pattern={"[A-Za-z0-9_\\-]{2,40}"}
                   maxLength={40}
+                  defaultValue={editingPkg?.code ?? ""}
                   title="Use 2–40 letters, numbers, underscores, or hyphens."
                 />
               </label>
               <label>
                 Name (required)
-                <input name="name" required maxLength={160} />
+                <input
+                  name="name"
+                  required
+                  maxLength={160}
+                  defaultValue={editingPkg?.name ?? ""}
+                />
               </label>
               <label>
                 Description
-                <textarea name="description" maxLength={2000} />
+                <textarea
+                  name="description"
+                  maxLength={2000}
+                  defaultValue={editingPkg?.description ?? ""}
+                />
               </label>
-              <button type="submit">Create package</button>
+              <div className="actions">
+                <button type="submit">
+                  {editingPkg ? "Save package" : "Create package"}
+                </button>
+                {editingPkg && (
+                  <button type="button" onClick={() => setEditingPkg(null)}>
+                    Cancel edit
+                  </button>
+                )}
+              </div>
             </fieldset>
           </form>
         </section>
@@ -107,7 +136,8 @@ export function PackageManagement({
             { key: "pkg", label: "Package" },
             { key: "tests", label: "Included Tests" },
             { key: "price", label: "Current Price" },
-            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Not Priced"] },
+            { key: "pricing", label: "Pricing", filter: "select", filterOptions: ["Priced", "Not Priced"] },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
             ...(canManage || canPrice
               ? [{ key: "actions", label: "Actions", filter: "none" as const }]
               : []),
@@ -119,7 +149,8 @@ export function PackageManagement({
             const priceText = item.currentPrice
               ? `${item.currentPrice.currency} ${item.currentPrice.amount}`
               : "Not priced";
-            const statusText = item.currentPrice ? "Active" : "Not Priced";
+            const pricedText = item.currentPrice ? "Priced" : "Not Priced";
+            const isPkgActive = item.isActive ?? true;
             return {
               id: item.id,
               cells: [
@@ -129,18 +160,47 @@ export function PackageManagement({
                 </span>,
                 testsText,
                 priceText,
-                <StatusBadge key="s" status={item.currentPrice ? "ACTIVE" : "NOT PRICED"} />,
+                <StatusBadge key="pr" status={item.currentPrice ? "ACTIVE" : "NOT PRICED"} />,
+                <StatusBadge key="s" status={isPkgActive ? "ACTIVE" : "INACTIVE"} />,
                 ...(canManage || canPrice
                   ? [
-                      <button
-                        key="a"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setActivePackage(item)}
-                      >
-                        <Icon name="settings" className="btn-icon" />
-                        <span>Manage tests &amp; price</span>
-                      </button>,
+                      <div key="a" className="table-actions">
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEditingPkg(item)}
+                          >
+                            <Icon name="edit" className="btn-icon" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setActivePackage(item)}
+                        >
+                          <Icon name="settings" className="btn-icon" />
+                          <span>Manage tests &amp; price</span>
+                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            className={isPkgActive ? "btn-danger" : ""}
+                            disabled={busy}
+                            onClick={() =>
+                              void submit(() =>
+                                write(`packages/${item.id}/active`, "PATCH", {
+                                  isActive: !isPkgActive,
+                                }),
+                              )
+                            }
+                          >
+                            <Icon name="power" className="btn-icon" />
+                            <span>{isPkgActive ? "Deactivate" : "Activate"}</span>
+                          </button>
+                        )}
+                      </div>,
                     ]
                   : []),
               ],
@@ -148,14 +208,16 @@ export function PackageManagement({
                 `${item.name} ${item.code}`,
                 testsText,
                 priceText,
-                statusText,
+                pricedText,
+                isPkgActive ? "Active" : "Inactive",
                 ...(canManage || canPrice ? [""] : []),
               ],
               sortValues: [
                 item.name,
                 testsText,
                 Number(item.currentPrice?.amount ?? -1),
-                statusText,
+                pricedText,
+                isPkgActive ? "Active" : "Inactive",
                 ...(canManage || canPrice ? [""] : []),
               ],
             };
@@ -169,6 +231,42 @@ export function PackageManagement({
         <dialog open className="pricing-dialog">
           <h2>Manage {activePackage.name}</h2>
           <p>{activePackage.code}</p>
+          {activePackage.tests.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <strong>Included tests ({activePackage.tests.length})</strong>
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                {activePackage.tests.map((t) => (
+                  <li key={t.code} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                    <span>
+                      {t.name} ({t.code})
+                    </span>
+                    {canManage && t.id && (
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        disabled={busy}
+                        onClick={() =>
+                          void submit(async () => {
+                            await write(`packages/${activePackage.id}/items/${t.id}`, "DELETE");
+                            setActivePackage((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    tests: prev.tests.filter((x) => x.code !== t.code),
+                                  }
+                                : null,
+                            );
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {canManage && (
             <form
               className="form-stack"

@@ -8,5 +8,7 @@ export const OPTIONS = async () => corsOptions();
 
 export const GET = withApiHandler("/api/v1/public/cms", async (request) => {
   const surface = new URL(request.url).searchParams.get("surface") ?? undefined;
-  return withCors(apiSuccess(await getPublicCmsBundle(getPrisma(), surface)));
+  const response = withCors(apiSuccess(await getPublicCmsBundle(getPrisma(), surface)));
+  response.headers.set("cache-control", "no-store");
+  return response;
 });

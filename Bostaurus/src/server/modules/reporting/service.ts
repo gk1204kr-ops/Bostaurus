@@ -1,6 +1,8 @@
 import "server-only";
 import { operationalConfig } from "@/server/config";
 import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { Prisma, type PrismaClient } from "@/server/db/types";
 import type { AccessDto, PermissionCode } from "@/contracts/access";
 import { AppError } from "@/server/api/errors";
@@ -683,6 +685,20 @@ export async function publishReport(
             metadata: { reportVersionId: version.id, versionNumber: version.versionNumber },
           },
         });
+        const bookingSamples = await tx.sample.findMany({
+          where: { bookingId: report.bookingId, status: { not: "REJECTED" } },
+          select: { id: true, report: { select: { status: true } } },
+        });
+        if (
+          bookingSamples.length > 0 &&
+          bookingSamples.every((s) => s.id === report.sampleId || s.report?.status === "PUBLISHED") &&
+          ["CONFIRMED", "IN_PROGRESS"].includes(report.booking.status)
+        ) {
+          await tx.booking.update({
+            where: { id: report.bookingId },
+            data: { status: "COMPLETED" },
+          });
+        }
         return reportDto(
           await tx.report.findUniqueOrThrow({ where: { id: report.id }, include: reportInclude }),
         );
@@ -847,9 +863,21 @@ async function checkedFile(
   storage: ReportStorage,
   version: { storageProvider: "LOCAL" | "S3"; storageKey: string; checksumSha256: string },
 ) {
-  if (version.storageProvider !== storage.provider) throw new AppError("REPORT_FILE_UNAVAILABLE");
+  const isBundledDemo =
+    version.storageProvider === "LOCAL" &&
+    /^reports\/demo\/DEMO-RPT-2026-00[1-5]\.pdf$/.test(version.storageKey);
+  if (version.storageProvider !== storage.provider && !isBundledDemo) {
+    throw new AppError("REPORT_FILE_UNAVAILABLE");
+  }
   try {
-    const bytes = await storage.get(version.storageKey);
+    const bytes =
+      isBundledDemo && storage.provider !== "LOCAL"
+        ? new Uint8Array(
+            await readFile(
+              path.join(process.cwd(), "assets", "demo-reports", path.basename(version.storageKey)),
+            ),
+          )
+        : await storage.get(version.storageKey);
     const checksum = createHash("sha256").update(bytes).digest("hex");
     if (checksum !== version.checksumSha256) throw new AppError("REPORT_FILE_UNAVAILABLE");
     return bytes;

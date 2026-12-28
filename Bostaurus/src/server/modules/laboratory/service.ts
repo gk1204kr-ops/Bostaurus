@@ -507,6 +507,12 @@ export async function startLabTest(
       if (record.status !== "QUEUED" || record.sample.status !== "ACCEPTED")
         throw new AppError("INVALID_LAB_TRANSITION");
       const now = new Date();
+      if (record.bookingItem.booking.status === "CONFIRMED") {
+        await tx.booking.update({
+          where: { id: record.bookingItem.bookingId },
+          data: { status: "IN_PROGRESS" },
+        });
+      }
       await recordAction(tx, record, staffId, "LAB_TEST_STARTED", "IN_PROGRESS", requestId);
       return labTestDto(
         await tx.labTest.update({

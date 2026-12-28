@@ -1,6 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { type FormEvent, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -63,6 +64,22 @@ export function TestManagement({
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleActive(id: string, nextActive: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await write(`tests/${id}/active`, "PATCH", { isActive: nextActive });
+      setMessage(nextActive ? "Test activated." : "Test deactivated.");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to update test status.");
     } finally {
       setBusy(false);
     }
@@ -141,21 +158,28 @@ export function TestManagement({
       )}
       <section className="overview-panel management-panel">
         <DataTable
-          title="Tests"
-          subtitle="Filter by test name, code, category, version, price, or active status."
+          title="Tests & Services"
+          subtitle="Tests with Active status, an active Category, and a Published definition appear dynamically on the Public Website Services page and Mobile App."
           columns={[
-            { key: "test", label: "Test" },
+            { key: "test", label: "Test / Service" },
             { key: "image", label: "Image", filter: "none" },
             { key: "category", label: "Category", filter: "select" },
             { key: "version", label: "Current version" },
             { key: "price", label: "Price" },
+            { key: "website", label: "Website visibility", filter: "select", filterOptions: ["Live on Services", "Needs Publish", "Hidden"] },
             { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+            ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
           ] as DataTableColumn[]}
           rows={items.map((t): DataTableRow => {
             const ver = t.versions.find((v) => v.status === "PUBLISHED")?.versionNumber;
             const priceText = t.currentPrice
               ? `${t.currentPrice.currency} ${t.currentPrice.amount}`
               : "Not priced";
+            const websiteState = !t.isActive
+              ? "Hidden"
+              : ver !== undefined
+                ? "Live on Services"
+                : "Needs Publish";
             return {
               id: t.id,
               cells: [
@@ -179,17 +203,48 @@ export function TestManagement({
                   </span>
                 ),
                 t.category.name,
-                ver !== undefined ? String(ver) : "Not published",
+                ver !== undefined ? `v${ver} Published` : "Not published",
                 priceText,
+                <StatusBadge
+                  key="w"
+                  status={
+                    websiteState === "Live on Services"
+                      ? "PUBLISHED"
+                      : websiteState === "Needs Publish"
+                        ? "DRAFT"
+                        : "INACTIVE"
+                  }
+                />,
                 <StatusBadge key="s" status={t.isActive ? "ACTIVE" : "INACTIVE"} />,
+                ...(canManage
+                  ? [
+                      <div key="a" className="table-actions">
+                        <Link href={"/admin/catalogue/tests/" + t.id} className="action-pill">
+                          <Icon name="edit" className="btn-icon" />
+                          <span>Configure</span>
+                        </Link>
+                        <button
+                          type="button"
+                          className={t.isActive ? "btn-danger" : ""}
+                          disabled={busy}
+                          onClick={() => void toggleActive(t.id, !t.isActive)}
+                        >
+                          <Icon name="power" className="btn-icon" />
+                          <span>{t.isActive ? "Deactivate" : "Activate"}</span>
+                        </button>
+                      </div>,
+                    ]
+                  : []),
               ],
               filterValues: [
                 `${t.name} ${t.code}`,
                 "",
                 t.category.name,
-                ver !== undefined ? String(ver) : "Not published",
+                ver !== undefined ? `v${ver} Published` : "Not published",
                 priceText,
+                websiteState,
                 t.isActive ? "Active" : "Inactive",
+                ...(canManage ? [""] : []),
               ],
               sortValues: [
                 t.name,
@@ -197,7 +252,9 @@ export function TestManagement({
                 t.category.name,
                 ver ?? -1,
                 Number(t.currentPrice?.amount ?? -1),
+                websiteState,
                 t.isActive ? "Active" : "Inactive",
+                ...(canManage ? [""] : []),
               ],
             };
           })}

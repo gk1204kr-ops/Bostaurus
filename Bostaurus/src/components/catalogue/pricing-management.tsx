@@ -30,6 +30,14 @@ function localDate(value: string | Date | null) {
   );
 }
 
+function toLocalInputValue(value: string | Date | null) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function currentPrice(item: PricedItem) {
   const now = Date.now();
   return item.prices.find((price) => {
@@ -340,7 +348,7 @@ export function PricingManagement({
                   name="effectiveFrom"
                   type="datetime-local"
                   required
-                  defaultValue={new Date(editing.price.effectiveFrom).toISOString().slice(0, 16)}
+                  defaultValue={toLocalInputValue(editing.price.effectiveFrom)}
                 />
               </label>
               <label>
@@ -348,11 +356,7 @@ export function PricingManagement({
                 <input
                   name="effectiveTo"
                   type="datetime-local"
-                  defaultValue={
-                    editing.price.effectiveTo
-                      ? new Date(editing.price.effectiveTo).toISOString().slice(0, 16)
-                      : ""
-                  }
+                  defaultValue={toLocalInputValue(editing.price.effectiveTo)}
                 />
               </label>
               <label className="checkbox-row">

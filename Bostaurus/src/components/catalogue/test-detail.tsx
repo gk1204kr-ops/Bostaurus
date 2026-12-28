@@ -39,6 +39,7 @@ type Detail = {
   name: string;
   imageUrl: string | null;
   imagePublicId: string | null;
+  isActive?: boolean;
   category: Choice;
   versions: Version[];
   currentPrice: { amount: string | null; currency: string } | null;
@@ -61,7 +62,10 @@ export function TestDetail({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const router = useRouter();
+  const hasPublished = detail.versions.some((v) => v.status === "PUBLISHED");
+  const isLiveOnWebsite = (detail.isActive ?? true) && hasPublished;
   async function act(work: () => Promise<unknown>) {
     setBusy(true);
     setMessage("");
@@ -80,8 +84,30 @@ export function TestDetail({
       <p className="eyebrow">CATALOGUE / TEST</p>
       <h1>{detail.name}</h1>
       <p>
-        {detail.code} · {detail.category.name}
+        {detail.code} · {detail.category.name} ·{" "}
+        <StatusBadge status={isLiveOnWebsite ? "PUBLISHED" : "DRAFT"} />{" "}
+        <small>
+          {isLiveOnWebsite
+            ? "(Visible dynamically on Public Website Services & Mobile App)"
+            : "(Activate test and publish a definition version to display on Website Services)"}
+        </small>
       </p>
+      {canManage && typeof detail.isActive === "boolean" && (
+        <div className="actions" style={{ marginBottom: 14 }}>
+          <button
+            type="button"
+            className={detail.isActive ? "btn-danger" : "btn-primary"}
+            disabled={busy}
+            onClick={() =>
+              void act(() =>
+                write(`tests/${detail.id}/active`, "PATCH", { isActive: !detail.isActive }),
+              )
+            }
+          >
+            {detail.isActive ? "Deactivate test" : "Activate test"}
+          </button>
+        </div>
+      )}
       <section className="overview-panel catalogue-detail-hero">
         {detail.imageUrl ? (
           <Image src={detail.imageUrl} alt={detail.name} width={560} height={300} unoptimized />
@@ -282,9 +308,136 @@ export function TestDetail({
                     : parameter.referenceText || "No reference range"}
                 </small>
                 <small>{parameter.isRequired ? "Required" : "Optional"}</small>
+                {version.status === "DRAFT" && canManage && (
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(() =>
+                        write(`test-versions/${version.id}/parameters/${parameter.id}`, "DELETE"),
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                )}
               </article>
             ))}
           </div>
+          {version.status === "DRAFT" && canManage && editingDraftId === version.id && (
+            <form
+              className="form-stack parameter-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const sampleQuantity = String(data.get("sampleQuantity") ?? "").trim() || null;
+                const sampleQuantityUnit =
+                  String(data.get("sampleQuantityUnit") ?? "").trim() || null;
+                if (sampleQuantity && !sampleQuantityUnit) {
+                  setMessage("Quantity unit is required when sample quantity is specified.");
+                  return;
+                }
+                void act(async () => {
+                  await write(`test-versions/${version.id}`, "PATCH", {
+                    sampleTypeId: data.get("sampleTypeId"),
+                    description: String(data.get("description") ?? "").trim() || null,
+                    sampleQuantity,
+                    sampleQuantityUnit,
+                    sampleInstructions:
+                      String(data.get("sampleInstructions") ?? "").trim() || null,
+                    customerInstructions:
+                      String(data.get("customerInstructions") ?? "").trim() || null,
+                    turnaroundHours: data.get("turnaroundHours")
+                      ? Number(data.get("turnaroundHours"))
+                      : null,
+                    methodReference: String(data.get("methodReference") ?? "").trim() || null,
+                  });
+                  setEditingDraftId(null);
+                });
+              }}
+            >
+              <h3>Edit draft definition v{version.versionNumber}</h3>
+              <fieldset disabled={busy}>
+                <label>
+                  Description
+                  <textarea
+                    name="description"
+                    maxLength={2000}
+                    defaultValue={version.description ?? ""}
+                  />
+                </label>
+                <label>
+                  Sample type (required)
+                  <select name="sampleTypeId" required defaultValue={version.sampleType.id}>
+                    {sampleTypes.map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Sample quantity
+                  <input
+                    name="sampleQuantity"
+                    inputMode="decimal"
+                    pattern={"[0-9]{1,9}(\\.[0-9]{1,3})?"}
+                    defaultValue={version.sampleQuantity ?? ""}
+                  />
+                </label>
+                <label>
+                  Quantity unit
+                  <input
+                    name="sampleQuantityUnit"
+                    maxLength={40}
+                    defaultValue={version.sampleQuantityUnit ?? ""}
+                  />
+                </label>
+                <label>
+                  Laboratory sample instructions
+                  <textarea
+                    name="sampleInstructions"
+                    maxLength={2000}
+                    defaultValue={version.sampleInstructions ?? ""}
+                  />
+                </label>
+                <label>
+                  Customer preparation instructions
+                  <textarea
+                    name="customerInstructions"
+                    maxLength={2000}
+                    defaultValue={version.customerInstructions ?? ""}
+                  />
+                </label>
+                <label>
+                  Method / standard reference
+                  <input
+                    name="methodReference"
+                    maxLength={300}
+                    defaultValue={version.methodReference ?? ""}
+                  />
+                </label>
+                <label>
+                  Turnaround hours
+                  <input
+                    name="turnaroundHours"
+                    type="number"
+                    min="1"
+                    max="8760"
+                    step="1"
+                    defaultValue={version.turnaroundHours ?? ""}
+                  />
+                </label>
+                <div className="actions">
+                  <button type="submit">Save draft changes</button>
+                  <button type="button" onClick={() => setEditingDraftId(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          )}
           {version.status === "DRAFT" && canManage && (
             <form
               className="form-stack parameter-form"
@@ -371,6 +524,17 @@ export function TestDetail({
             </form>
           )}
           <div className="actions">
+            {version.status === "DRAFT" && canManage && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  setEditingDraftId((prev) => (prev === version.id ? null : version.id))
+                }
+              >
+                {editingDraftId === version.id ? "Close draft editor" : "Edit draft definition"}
+              </button>
+            )}
             {version.status === "DRAFT" && canPublish && (
               <button
                 disabled={busy}

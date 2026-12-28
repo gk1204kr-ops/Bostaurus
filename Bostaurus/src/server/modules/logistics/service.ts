@@ -568,6 +568,7 @@ export async function updateStaffShipment(
             pickedUpAt: input.pickedUpAt,
             dispatchedAt: input.dispatchedAt,
             deliveredAt: input.deliveredAt,
+            ...(input.status === "RECEIVED" ? { receivedAt: input.deliveredAt ?? new Date() } : {}),
             remarks: input.remarks,
             events: {
               create: {
@@ -733,6 +734,12 @@ export async function receiveSample(
               },
             },
           },
+        });
+      }
+      if (updated.booking.status === "CONFIRMED") {
+        await tx.booking.update({
+          where: { id: current.bookingId },
+          data: { status: "IN_PROGRESS" },
         });
       }
       await tx.auditLog.create({

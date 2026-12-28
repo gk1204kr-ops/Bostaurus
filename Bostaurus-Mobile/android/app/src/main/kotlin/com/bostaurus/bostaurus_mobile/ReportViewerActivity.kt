@@ -67,7 +67,9 @@ class ReportViewerActivity : Activity() {
             val file = privateReportFile(this, supplied) ?: error("Unavailable report")
             descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             renderer = PdfRenderer(descriptor!!)
-            pageIndex = (savedInstanceState?.getInt("page") ?: 0).coerceIn(0, renderer!!.pageCount - 1)
+            val totalPages = renderer!!.pageCount
+            if (totalPages <= 0) error("Empty report PDF")
+            pageIndex = (savedInstanceState?.getInt("page") ?: 0).coerceIn(0, totalPages - 1)
             runOnUiThread { if (!isFinishing && !isDestroyed) showPage() }
         } catch (_: Exception) {
             runOnUiThread { pageLabel.text = "This report could not be opened. Download it again." }

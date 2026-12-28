@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 
 type Milestone = {
   key: string;
@@ -125,9 +126,7 @@ export function TrackSampleCard({ platformUrl }: { platformUrl: string }) {
               </li>
             ))}
           </ul>
-          <a href={`${platformUrl}/login`} target="_blank" rel="noreferrer">
-            Open Full Portal →
-          </a>
+          <Link href="/portal/bookings">Open My Bookings &amp; Reports →</Link>
         </div>
       )}
     </article>

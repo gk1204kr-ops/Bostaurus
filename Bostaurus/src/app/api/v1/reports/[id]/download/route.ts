@@ -10,11 +10,15 @@ export const GET = withApiHandler("/api/v1/reports/[id]/download", async (reques
   const db = getPrisma();
   const customer = await requireCustomer(db, request);
   await enforceRateLimit(db, "report-download", customer.id, 30, 10 * 60);
+  const dispositionParam = new URL(request.url).searchParams.get("disposition");
+  const isInline =
+    dispositionParam === "inline" ||
+    new URL(request.url).searchParams.get("preview") === "1";
   const file = await getCustomerReportFile(db, customer.id, resourceId(request, 1), requestId);
   return new NextResponse(Buffer.from(file.bytes), {
     headers: {
       "content-type": file.mimeType,
-      "content-disposition": `attachment; filename="${file.filename}"`,
+      "content-disposition": `${isInline ? "inline" : "attachment"}; filename="${file.filename}"`,
       "content-length": String(file.bytes.byteLength),
       "x-content-type-options": "nosniff",
       "cache-control": "private, no-store",

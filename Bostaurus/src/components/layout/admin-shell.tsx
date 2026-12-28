@@ -160,30 +160,35 @@ const groups: { label: string; items: NavItem[] }[] = [
         href: "/admin/cms",
         icon: "cms",
         permission: "CMS:VIEW",
+        superOnly: true,
       },
       {
         label: "Banners & Sections",
         href: "/admin/cms/content",
         icon: "image",
         permission: "CMS:VIEW",
+        superOnly: true,
       },
       {
         label: "Blog, News & Resources",
         href: "/admin/cms/editorial",
         icon: "reports",
         permission: "CMS:VIEW",
+        superOnly: true,
       },
       {
         label: "Sectors, Certs & FAQs",
         href: "/admin/cms/pages",
         icon: "globe",
         permission: "CMS:VIEW",
+        superOnly: true,
       },
       {
         label: "Website Enquiries",
         href: "/admin/cms/enquiries",
         icon: "inbox",
         permission: "CMS:VIEW",
+        superOnly: true,
       },
     ],
   },
@@ -366,11 +371,17 @@ export function AdminShell({ children, actor }: { children: ReactNode; actor: Ac
             </summary>
             <div className="staff-popover">
               <strong>{actor.name}</strong>
+              {actor.email && <small style={{ display: "block", marginBottom: 4 }}>{actor.email}</small>}
               <p>
                 {actor.globalZoneAccess
-                  ? "Global access"
+                  ? "Global access (all zones)"
                   : `${actor.zones.length} assigned active zones`}
               </p>
+              <div className="actions" style={{ marginBottom: 8 }}>
+                <Link href="/admin/account" className="action-pill">
+                  Account &amp; Permissions
+                </Link>
+              </div>
               <LogoutButton />
             </div>
           </details>

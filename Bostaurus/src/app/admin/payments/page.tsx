@@ -17,7 +17,12 @@ export default async function Page({
   ) as Record<string, string | undefined>;
   const page = Math.max(1, Number.parseInt(raw.page ?? "1", 10) || 1);
   const pageSize = Math.min(100, Math.max(5, Number.parseInt(raw.pageSize ?? "20", 10) || 20));
-  const result = await listStaffPayments(getPrisma(), actor.id, page, pageSize);
+  const allowedStatuses = new Set(["CREATED", "PENDING", "PAID", "FAILED"]);
+  const status =
+    raw.status && allowedStatuses.has(raw.status)
+      ? (raw.status as "CREATED" | "PENDING" | "PAID" | "FAILED")
+      : undefined;
+  const result = await listStaffPayments(getPrisma(), actor.id, page, pageSize, status);
   return (
     <div className="page-container">
       <p className="eyebrow">PAYMENT RECONCILIATION</p>

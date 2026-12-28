@@ -7,6 +7,7 @@ export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
   const firstWord = parts[0] || "BOSTAURUS";
   const restWords = parts.slice(1).join(" ") || "LAB";
   const telHref = `tel:${settings.phone.replace(/[^+\d]/g, "")}`;
+  const platformUrl = (settings.platformUrl || "http://localhost:3000").replace(/\/+$/, "");
 
   return (
     <footer className="site-footer">
@@ -18,21 +19,25 @@ export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
               <strong>
                 {firstWord} <em>{restWords}</em>
               </strong>
-              <small>BETTER TESTING. HEALTHIER FARMS.</small>
+              <small>{settings.brandTagline}</small>
             </span>
           </Link>
           <p>{settings.footerTagline}</p>
         </div>
         <div>
-          <h3>Quick Links</h3>
-          <Link href="/">Home</Link>
-          <Link href="/about">About Us</Link>
-          <Link href="/services">Services</Link>
-          <Link href="/sectors">Sectors We Serve</Link>
-          <Link href="/certifications">Certifications</Link>
+          <h3>Testing &amp; Portal</h3>
+          <Link href="/services">Book a Test</Link>
+          <Link href="/packages">Packages</Link>
+          <Link href="/serviceability">Check Serviceability</Link>
+          <Link href="/portal/bookings">My Bookings</Link>
+          <Link href="/portal/reports">My Reports</Link>
+          <Link href="/portal/profile">Profile &amp; Addresses</Link>
         </div>
         <div>
-          <h3>Resources</h3>
+          <h3>About &amp; Resources</h3>
+          <Link href="/about">About Us</Link>
+          <Link href="/sectors">Sectors We Serve</Link>
+          <Link href="/certifications">Certifications</Link>
           <Link href="/news">News</Link>
           <Link href="/blog">Blog</Link>
           <Link href="/resources">Downloads</Link>
@@ -43,6 +48,9 @@ export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
           <a href={telHref}>{settings.phone}</a>
           <a href={`mailto:${settings.email}`}>{settings.email}</a>
           <span>{settings.address}</span>
+          <a href={`${platformUrl}/login`} target="_blank" rel="noreferrer">
+            Staff &amp; Lab Admin Login →
+          </a>
         </div>
       </div>
       <div className="shell footer-bottom">

@@ -44,13 +44,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <p>Verified: {value(version?.verifiedAt)}</p>
           <p>Published: {value(version?.publishedAt)}</p>
           {version && (
-            <a
-              href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(version.id)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Download current PDF
-            </a>
+            <div className="actions">
+              <a
+                href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(version.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-link"
+              >
+                Open PDF
+              </a>
+              <a
+                href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(version.id)}&download=1`}
+                download={`${report.reportNumber}-v${version.versionNumber}.pdf`}
+                className="btn-link"
+              >
+                Download current PDF
+              </a>
+            </div>
           )}
         </section>
       </div>
@@ -128,13 +138,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   <td>{value(item.publishedAt)}</td>
                   <td>{item.amendmentReason ?? "Initial version"}</td>
                   <td>
-                    <a
-                      href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(item.id)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Download PDF
-                    </a>
+                    <div className="actions">
+                      <a
+                        href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(item.id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open PDF
+                      </a>
+                      <a
+                        href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(item.id)}&download=1`}
+                        download={`${report.reportNumber}-v${item.versionNumber}.pdf`}
+                      >
+                        Download PDF
+                      </a>
+                    </div>
                   </td>
                 </tr>
               ))}

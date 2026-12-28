@@ -91,7 +91,7 @@ export const DEFAULT_BANNERS = [
     badge: "DAIRY & FEED",
     imageUrl: "/images/figma/feed.png",
     ctaLabel: "Explore Packages",
-    ctaHref: "/services",
+    ctaHref: "/packages",
     targetSurface: "BOTH" as const,
     displayOrder: 2,
     isActive: true,
