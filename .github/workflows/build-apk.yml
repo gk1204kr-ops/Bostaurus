@@ -23,6 +23,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.41.7'
           channel: stable
           cache: true
 
@@ -32,18 +33,14 @@ jobs:
 
       - name: Analyze Dart Code
         working-directory: Bostaurus-Mobile
-        continue-on-error: true
         run: |
-          set +e
-          flutter analyze --no-fatal-infos > analyze.log 2>&1
-          code=$?
-          cat analyze.log
-          if [ $code -ne 0 ]; then
-            grep -E "error •|warning •" analyze.log | head -n 20 | while IFS= read -r line; do
-              echo "::warning::$line"
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || {
+            grep -E "error •|warning •" analyze.log | head -n 25 | while IFS= read -r line; do
+              echo "::error::$line"
             done
-          fi
-          rm -f analyze.log
+            exit 1
+          }
 
       - name: Build Release APK
         working-directory: Bostaurus-Mobile

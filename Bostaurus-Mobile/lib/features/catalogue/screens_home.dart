@@ -6,7 +6,6 @@ import '../../app.dart';
 import '../account/profile_photo.dart';
 import '../bookings/bookings.dart';
 import '../cms/cms.dart';
-import '../notifications/notifications.dart';
 import 'catalogue.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
