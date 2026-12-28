@@ -1,7 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
-import { type FormEvent, useMemo, useState } from "react";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { type FormEvent, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -32,18 +32,7 @@ export function TestManagement({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const router = useRouter();
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q
-      ? items.filter((t) => `${t.code} ${t.name} ${t.category.name}`.toLowerCase().includes(q))
-      : items;
-  }, [items, search]);
-
-  const paged = paginateSlice(filtered, page, 10);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -151,80 +140,69 @@ export function TestManagement({
         </section>
       )}
       <section className="overview-panel management-panel">
-        <div className="table-toolbar">
-          <h2>Tests</h2>
-          <label>
-            Search tests
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Code, name, or category…"
-            />
-          </label>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Test</th>
-                <th>Image</th>
-                <th>Category</th>
-                <th>Current version</th>
-                <th>Price</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <Link href={"/admin/catalogue/tests/" + t.id}>{t.name}</Link>
-                    <small>{t.code}</small>
-                  </td>
-                  <td>
-                    {t.imageUrl ? (
-                      <Image
-                        className="catalogue-thumb"
-                        src={t.imageUrl}
-                        alt=""
-                        width={56}
-                        height={56}
-                        unoptimized
-                      />
-                    ) : (
-                      <span className="catalogue-thumb-placeholder" aria-label="No image">
-                        No image
-                      </span>
-                    )}
-                  </td>
-                  <td>{t.category.name}</td>
-                  <td>
-                    {t.versions.find((v) => v.status === "PUBLISHED")?.versionNumber ??
-                      "Not published"}
-                  </td>
-                  <td>
-                    {t.currentPrice
-                      ? t.currentPrice.currency + " " + t.currentPrice.amount
-                      : "Not priced"}
-                  </td>
-                  <td>
-                    <StatusBadge status={t.isActive ? "ACTIVE" : "INACTIVE"} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!filtered.length && <p>No matching tests found.</p>}
-        <ClientPagination
-          page={paged.page}
-          pageSize={paged.pageSize}
-          total={paged.total}
-          onPageChange={setPage}
+        <DataTable
+          title="Tests"
+          subtitle="Filter by test name, code, category, version, price, or active status."
+          columns={[
+            { key: "test", label: "Test" },
+            { key: "image", label: "Image", filter: "none" },
+            { key: "category", label: "Category", filter: "select" },
+            { key: "version", label: "Current version" },
+            { key: "price", label: "Price" },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+          ] as DataTableColumn[]}
+          rows={items.map((t): DataTableRow => {
+            const ver = t.versions.find((v) => v.status === "PUBLISHED")?.versionNumber;
+            const priceText = t.currentPrice
+              ? `${t.currentPrice.currency} ${t.currentPrice.amount}`
+              : "Not priced";
+            return {
+              id: t.id,
+              cells: [
+                <span key="t">
+                  <Link href={"/admin/catalogue/tests/" + t.id}>{t.name}</Link>
+                  <small>{t.code}</small>
+                </span>,
+                t.imageUrl ? (
+                  <Image
+                    key="img"
+                    className="catalogue-thumb"
+                    src={t.imageUrl}
+                    alt=""
+                    width={56}
+                    height={56}
+                    unoptimized
+                  />
+                ) : (
+                  <span key="img" className="catalogue-thumb-placeholder" aria-label="No image">
+                    No image
+                  </span>
+                ),
+                t.category.name,
+                ver !== undefined ? String(ver) : "Not published",
+                priceText,
+                <StatusBadge key="s" status={t.isActive ? "ACTIVE" : "INACTIVE"} />,
+              ],
+              filterValues: [
+                `${t.name} ${t.code}`,
+                "",
+                t.category.name,
+                ver !== undefined ? String(ver) : "Not published",
+                priceText,
+                t.isActive ? "Active" : "Inactive",
+              ],
+              sortValues: [
+                t.name,
+                "",
+                t.category.name,
+                ver ?? -1,
+                Number(t.currentPrice?.amount ?? -1),
+                t.isActive ? "Active" : "Inactive",
+              ],
+            };
+          })}
+          searchPlaceholder="Search tests by code, name, or category…"
+          emptyMessage="No matching tests found."
         />
       </section>
     </>

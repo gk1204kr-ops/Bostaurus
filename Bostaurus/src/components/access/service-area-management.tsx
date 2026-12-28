@@ -1,7 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
-import { useMemo, useState } from "react";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Area = {
@@ -26,18 +26,7 @@ export function ServiceAreaManagement({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const router = useRouter();
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q
-      ? areas.filter((a) => `${a.postalCode} ${a.zone.name} ${a.zone.code}`.toLowerCase().includes(q))
-      : areas;
-  }, [areas, search]);
-
-  const paged = paginateSlice(filtered, page, 10);
 
   async function save(path: string, body: unknown, method: string) {
     setBusy(true);
@@ -109,120 +98,104 @@ export function ServiceAreaManagement({
         </section>
       )}
       <section className="overview-panel management-panel">
-        <div className="table-toolbar">
-          <h2>Postal codes</h2>
-          <label>
-            Search postal codes
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="PIN code or zone…"
-            />
-          </label>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Zone</th>
-                <th>Customer courier</th>
-                <th>Pickup</th>
-                <th>Status</th>
-                {canManage && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((area) => (
-                <tr key={area.id}>
-                  <td>{area.postalCode}</td>
-                  <td>{area.zone.name}</td>
-                  <td>{area.customerArrangedCourierAvailable ? "Yes" : "No"}</td>
-                  <td>{area.bostaurusPickupAvailable ? "Yes" : "No"}</td>
-                  <td>
-                    <StatusBadge status={area.isActive ? "ACTIVE" : "INACTIVE"} />
-                  </td>
-                  {canManage && (
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void save(
-                              "/" + area.id,
-                              {
-                                zoneId: area.zoneId,
-                                postalCode: area.postalCode,
-                                isActive: !area.isActive,
-                                customerArrangedCourierAvailable:
-                                  area.customerArrangedCourierAvailable,
-                                bostaurusPickupAvailable: area.bostaurusPickupAvailable,
-                              },
-                              "PATCH",
-                            )
-                          }
-                        >
-                          {area.isActive ? "Deactivate" : "Activate"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void save(
-                              "/" + area.id,
-                              {
-                                zoneId: area.zoneId,
-                                postalCode: area.postalCode,
-                                isActive: area.isActive,
-                                customerArrangedCourierAvailable:
-                                  !area.customerArrangedCourierAvailable,
-                                bostaurusPickupAvailable: area.bostaurusPickupAvailable,
-                              },
-                              "PATCH",
-                            )
-                          }
-                        >
-                          Toggle courier
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void save(
-                              "/" + area.id,
-                              {
-                                zoneId: area.zoneId,
-                                postalCode: area.postalCode,
-                                isActive: area.isActive,
-                                customerArrangedCourierAvailable:
-                                  area.customerArrangedCourierAvailable,
-                                bostaurusPickupAvailable: !area.bostaurusPickupAvailable,
-                              },
-                              "PATCH",
-                            )
-                          }
-                        >
-                          Toggle pickup
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!filtered.length && <p>No matching postal codes.</p>}
-        <ClientPagination
-          page={paged.page}
-          pageSize={paged.pageSize}
-          total={paged.total}
-          onPageChange={setPage}
+        <DataTable
+          title="Postal codes"
+          subtitle="Filter by PIN code, zone, courier option, pickup availability, or active status."
+          columns={[
+            { key: "code", label: "Code" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "courier", label: "Customer courier", filter: "select", filterOptions: ["Yes", "No"] },
+            { key: "pickup", label: "Pickup", filter: "select", filterOptions: ["Yes", "No"] },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+            ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
+          ] as DataTableColumn[]}
+          rows={areas.map((area): DataTableRow => ({
+            id: area.id,
+            cells: [
+              area.postalCode,
+              area.zone.name,
+              area.customerArrangedCourierAvailable ? "Yes" : "No",
+              area.bostaurusPickupAvailable ? "Yes" : "No",
+              <StatusBadge key="s" status={area.isActive ? "ACTIVE" : "INACTIVE"} />,
+              ...(canManage
+                ? [
+                    <div key="a" className="table-actions">
+                      <button
+                        type="button"
+                        className={area.isActive ? "btn-danger" : ""}
+                        disabled={busy}
+                        onClick={() =>
+                          void save(
+                            "/" + area.id,
+                            {
+                              zoneId: area.zoneId,
+                              postalCode: area.postalCode,
+                              isActive: !area.isActive,
+                              customerArrangedCourierAvailable:
+                                area.customerArrangedCourierAvailable,
+                              bostaurusPickupAvailable: area.bostaurusPickupAvailable,
+                            },
+                            "PATCH",
+                          )
+                        }
+                      >
+                        {area.isActive ? "Deactivate" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void save(
+                            "/" + area.id,
+                            {
+                              zoneId: area.zoneId,
+                              postalCode: area.postalCode,
+                              isActive: area.isActive,
+                              customerArrangedCourierAvailable:
+                                !area.customerArrangedCourierAvailable,
+                              bostaurusPickupAvailable: area.bostaurusPickupAvailable,
+                            },
+                            "PATCH",
+                          )
+                        }
+                      >
+                        Toggle courier
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void save(
+                            "/" + area.id,
+                            {
+                              zoneId: area.zoneId,
+                              postalCode: area.postalCode,
+                              isActive: area.isActive,
+                              customerArrangedCourierAvailable:
+                                area.customerArrangedCourierAvailable,
+                              bostaurusPickupAvailable: !area.bostaurusPickupAvailable,
+                            },
+                            "PATCH",
+                          )
+                        }
+                      >
+                        Toggle pickup
+                      </button>
+                    </div>,
+                  ]
+                : []),
+            ],
+            filterValues: [
+              area.postalCode,
+              area.zone.name,
+              area.customerArrangedCourierAvailable ? "Yes" : "No",
+              area.bostaurusPickupAvailable ? "Yes" : "No",
+              area.isActive ? "Active" : "Inactive",
+              ...(canManage ? [""] : []),
+            ],
+          }))}
+          searchPlaceholder="Search by PIN code or zone…"
+          emptyMessage="No matching postal codes."
         />
       </section>
     </>

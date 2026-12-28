@@ -2,6 +2,7 @@ import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
 import { listCmsItems } from "@/server/modules/cms/service";
 import { CmsCrudManager, type CmsTabConfig } from "@/components/cms/cms-crud-manager";
+import { CmsSubnav } from "@/components/cms/cms-subnav";
 
 export default async function CmsPagesDirectoryPage() {
   const actor = await requirePageAccess("CMS:VIEW");
@@ -89,6 +90,7 @@ export default async function CmsPagesDirectoryPage() {
       <p className="eyebrow">CONTENT MANAGEMENT SYSTEM</p>
       <h1>Sectors, Certifications &amp; FAQs</h1>
       <p>Manage industry sectors, quality certifications, and customer support FAQs.</p>
+      <CmsSubnav activeHref="/admin/cms/pages" />
       <CmsCrudManager tabs={tabs} canManage={canManage} />
     </div>
   );

@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { requirePageAccess } from "@/server/auth/http";
 import { parseInput } from "@/server/api/validation";
 import { getPrisma } from "@/server/db/prisma";
@@ -121,72 +121,96 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/bookings">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Booking</th>
-              <th>Customer</th>
-              <th>Zone</th>
-              <th>Booking</th>
-              <th>Payment</th>
-              <th>Logistics</th>
-              <th>Samples</th>
-              <th>Exceptions</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((booking) => (
-              <tr key={booking.id}>
-                <td>
-                  <Link href={`/admin/bookings/${booking.id}`}>{booking.bookingNumber}</Link>
-                </td>
-                <td>
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "booking", label: "Booking" },
+            { key: "customer", label: "Customer" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "bookingStatus", label: "Booking", filter: "select" },
+            { key: "paymentStatus", label: "Payment", filter: "select" },
+            { key: "logistics", label: "Logistics" },
+            { key: "samples", label: "Samples" },
+            { key: "exceptions", label: "Exceptions" },
+            { key: "created", label: "Created" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((booking): DataTableRow => {
+            const logisticsText = booking.shipment
+              ? `${booking.shipment.flow.replaceAll("_", " ")} · ${booking.shipment.status}`
+              : "Not selected";
+            const samplesText = booking.sampleSummary.total
+              ? `${booking.sampleSummary.ACCEPTED} accepted · ${booking.sampleSummary.RECEIVED} received · ${booking.sampleSummary.EXPECTED} expected`
+              : "Not created";
+            const exceptionsText = booking.exceptions.length
+              ? booking.exceptions.map((item) => item.label).join(", ")
+              : "—";
+            const createdText = booking.createdAt.toLocaleDateString("en-IN");
+            return {
+              id: booking.id,
+              cells: [
+                <Link key="b" href={`/admin/bookings/${booking.id}`}>
+                  {booking.bookingNumber}
+                </Link>,
+                <span key="c">
                   <Link href={`/admin/customers/${booking.customer.id}`}>
                     {booking.customer.fullName}
                   </Link>
                   <small>{booking.customer.phone}</small>
-                </td>
-                <td>{booking.zone.name}</td>
-                <td>
-                  <StatusBadge status={booking.status} />
-                </td>
-                <td>
-                  <StatusBadge status={booking.payment.status} />
-                </td>
-                <td>
-                  {booking.shipment ? (
-                    <>
-                      {booking.shipment.flow.replaceAll("_", " ")} ·{" "}
-                      <StatusBadge status={booking.shipment.status} />
-                    </>
-                  ) : (
-                    "Not selected"
-                  )}
-                </td>
-                <td>
-                  {booking.sampleSummary.total
-                    ? `${booking.sampleSummary.ACCEPTED} accepted · ${booking.sampleSummary.RECEIVED} received · ${booking.sampleSummary.EXPECTED} expected`
-                    : "Not created"}
-                </td>
-                <td>
-                  {booking.exceptions.length
-                    ? booking.exceptions.map((item) => (
-                        <span className={`exception exception-${item.severity}`} key={item.code}>
-                          {item.label}
-                        </span>
-                      ))
-                    : "—"}
-                </td>
-                <td>{booking.createdAt.toLocaleDateString("en-IN")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && <p className="empty-list">No bookings match these filters.</p>}
-      <PaginationNav pathname="/admin/bookings" {...result.pagination} params={raw} />
+                </span>,
+                booking.zone.name,
+                <StatusBadge key="bs" status={booking.status} />,
+                <StatusBadge key="ps" status={booking.payment.status} />,
+                booking.shipment ? (
+                  <span key="l">
+                    {booking.shipment.flow.replaceAll("_", " ")} ·{" "}
+                    <StatusBadge status={booking.shipment.status} />
+                  </span>
+                ) : (
+                  "Not selected"
+                ),
+                samplesText,
+                booking.exceptions.length ? (
+                  <span key="e">
+                    {booking.exceptions.map((item) => (
+                      <span className={`exception exception-${item.severity}`} key={item.code}>
+                        {item.label}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  "—"
+                ),
+                createdText,
+              ],
+              filterValues: [
+                booking.bookingNumber,
+                `${booking.customer.fullName} ${booking.customer.phone}`,
+                booking.zone.name,
+                booking.status,
+                booking.payment.status,
+                logisticsText,
+                samplesText,
+                exceptionsText,
+                createdText,
+              ],
+              sortValues: [
+                booking.bookingNumber,
+                booking.customer.fullName,
+                booking.zone.name,
+                booking.status,
+                booking.payment.status,
+                logisticsText,
+                booking.sampleSummary.total,
+                exceptionsText,
+                booking.createdAt.getTime(),
+              ],
+            };
+          })}
+          searchPlaceholder="Filter loaded bookings by ID, customer, phone, zone, or status…"
+          emptyMessage="No bookings match these filters."
+          serverPagination={{ pathname: "/admin/bookings", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

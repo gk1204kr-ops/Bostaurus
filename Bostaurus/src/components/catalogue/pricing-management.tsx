@@ -1,9 +1,9 @@
 "use client";
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { writeCatalogue } from "./requests";
 
 type Price = {
@@ -50,8 +50,6 @@ export function PricingManagement({
   canManage: boolean;
 }) {
   const [kind, setKind] = useState<"tests" | "packages">("tests");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const [addingFor, setAddingFor] = useState<PricedItem | null>(null);
   const [historyFor, setHistoryFor] = useState<PricedItem | null>(null);
   const [editing, setEditing] = useState<{ kind: "test" | "package"; price: Price } | null>(null);
@@ -59,13 +57,6 @@ export function PricingManagement({
   const [message, setMessage] = useState("");
   const router = useRouter();
   const source = kind === "tests" ? tests : packages;
-  const items = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return query
-      ? source.filter((item) => `${item.code} ${item.name}`.toLowerCase().includes(query))
-      : source;
-  }, [search, source]);
-  const paged = paginateSlice(items, page, 10);
   const priced = source.filter((item) => currentPrice(item)).length;
 
   async function write(path: string, method: string, body: unknown): Promise<boolean> {
@@ -120,89 +111,84 @@ export function PricingManagement({
           <button
             type="button"
             className={kind === "tests" ? "active" : ""}
-            onClick={() => {
-              setKind("tests");
-              setPage(1);
-            }}
+            onClick={() => setKind("tests")}
           >
             Tests
           </button>
           <button
             type="button"
             className={kind === "packages" ? "active" : ""}
-            onClick={() => {
-              setKind("packages");
-              setPage(1);
-            }}
+            onClick={() => setKind("packages")}
           >
             Packages
           </button>
         </div>
-        <label>
-          Search pricing
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Name or code"
-          />
-        </label>
       </section>
       {message && <p role="status">{message}</p>}
       <section className="overview-panel management-panel">
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Current Price</th>
-                <th>Effective From</th>
-                <th>Status</th>
-                <th>History</th>
-                {canManage && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((item) => {
-                const current = currentPrice(item);
-                return (
-                  <tr key={item.id}>
-                    <td>
-                      <strong>{item.name}</strong>
-                      <small>{item.code}</small>
-                    </td>
-                    <td>{current ? `${current.currency} ${current.amount}` : "—"}</td>
-                    <td>{current ? localDate(current.effectiveFrom) : "Not scheduled"}</td>
-                    <td>
-                      <StatusBadge status={current ? "ACTIVE" : "NOT PRICED"} />
-                    </td>
-                    <td>
-                      <button type="button" onClick={() => setHistoryFor(item)}>
-                        View ({item.prices.length})
-                      </button>
-                    </td>
-                    {canManage && (
-                      <td>
-                        <button type="button" disabled={busy} onClick={() => setAddingFor(item)}>
-                          Add effective price
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!items.length && <p>No matching pricing records.</p>}
-        <ClientPagination
-          page={paged.page}
-          pageSize={paged.pageSize}
-          total={paged.total}
-          onPageChange={setPage}
+        <DataTable
+          key={kind}
+          title={kind === "tests" ? "Test Pricing" : "Package Pricing"}
+          subtitle="Filter by item name, code, current price, effective date, or pricing status."
+          columns={[
+            { key: "item", label: "Item" },
+            { key: "price", label: "Current Price" },
+            { key: "effective", label: "Effective From" },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Not Priced"] },
+            { key: "history", label: "History", filter: "none" },
+            ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
+          ] as DataTableColumn[]}
+          rows={source.map((item): DataTableRow => {
+            const current = currentPrice(item);
+            const priceText = current ? `${current.currency} ${current.amount}` : "—";
+            const dateText = current ? localDate(current.effectiveFrom) : "Not scheduled";
+            const statusText = current ? "Active" : "Not Priced";
+            return {
+              id: item.id,
+              cells: [
+                <span key="i">
+                  <strong>{item.name}</strong>
+                  <small>{item.code}</small>
+                </span>,
+                priceText,
+                dateText,
+                <StatusBadge key="s" status={current ? "ACTIVE" : "NOT PRICED"} />,
+                <button key="h" type="button" onClick={() => setHistoryFor(item)}>
+                  View ({item.prices.length})
+                </button>,
+                ...(canManage
+                  ? [
+                      <button
+                        key="a"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setAddingFor(item)}
+                      >
+                        Add effective price
+                      </button>,
+                    ]
+                  : []),
+              ],
+              filterValues: [
+                `${item.name} ${item.code}`,
+                priceText,
+                dateText,
+                statusText,
+                "",
+                ...(canManage ? [""] : []),
+              ],
+              sortValues: [
+                item.name,
+                Number(current?.amount ?? -1),
+                current ? new Date(current.effectiveFrom).getTime() : 0,
+                statusText,
+                item.prices.length,
+                ...(canManage ? [""] : []),
+              ],
+            };
+          })}
+          searchPlaceholder="Search by name or code…"
+          emptyMessage="No matching pricing records."
         />
       </section>
 

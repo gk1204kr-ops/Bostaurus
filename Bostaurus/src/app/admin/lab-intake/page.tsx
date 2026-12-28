@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -65,40 +65,49 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/lab-intake">Default queue</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Sample</th>
-              <th>Booking</th>
-              <th>Test</th>
-              <th>Status</th>
-              <th>Condition</th>
-              <th>Decision</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((sample) => (
-              <tr key={sample.id}>
-                <td>{sample.sampleIdentifier}</td>
-                <td>{sample.bookingNumber}</td>
-                <td>{sample.testName}</td>
-                <td>
-                  <StatusBadge status={sample.status} />
-                </td>
-                <td>{sample.condition ?? "—"}</td>
-                <td>{sample.accessionNumber ?? sample.rejectionReason ?? "—"}</td>
-                <td>
-                  <Link href={`/admin/lab-intake/${sample.id}`}>Open intake</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && <p className="empty-list">No samples are in this intake queue.</p>}
-      <PaginationNav pathname="/admin/lab-intake" {...result.pagination} params={raw} />
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "sample", label: "Sample" },
+            { key: "booking", label: "Booking" },
+            { key: "test", label: "Test" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "condition", label: "Condition" },
+            { key: "decision", label: "Decision" },
+            { key: "action", label: "Action", filter: "none" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((sample): DataTableRow => {
+            const condText = sample.condition ?? "—";
+            const decText = sample.accessionNumber ?? sample.rejectionReason ?? "—";
+            return {
+              id: sample.id,
+              cells: [
+                sample.sampleIdentifier,
+                sample.bookingNumber,
+                sample.testName,
+                <StatusBadge key="s" status={sample.status} />,
+                condText,
+                decText,
+                <Link key="a" className="action-pill" href={`/admin/lab-intake/${sample.id}`}>
+                  Open intake
+                </Link>,
+              ],
+              filterValues: [
+                sample.sampleIdentifier ?? "",
+                sample.bookingNumber ?? "",
+                sample.testName ?? "",
+                sample.status,
+                condText,
+                decText,
+                "",
+              ],
+            };
+          })}
+          searchPlaceholder="Filter intake queue by sample, booking, test, or accession…"
+          emptyMessage="No samples are in this intake queue."
+          serverPagination={{ pathname: "/admin/lab-intake", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

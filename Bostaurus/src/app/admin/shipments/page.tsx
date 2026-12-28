@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -92,45 +92,69 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/shipments">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Booking</th>
-              <th>Customer</th>
-              <th>Flow</th>
-              <th>Status</th>
-              <th>Courier</th>
-              <th>Tracking / reference</th>
-              <th>Zone</th>
-              <th>Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link href={`/admin/shipments/${item.id}`}>{item.bookingNumber}</Link>
-                </td>
-                <td>{item.customer?.fullName}</td>
-                <td>{item.flow.replaceAll("_", " ")}</td>
-                <td>
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "booking", label: "Booking" },
+            { key: "customer", label: "Customer" },
+            { key: "flow", label: "Flow", filter: "select" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "courier", label: "Courier" },
+            { key: "tracking", label: "Tracking / reference" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "updated", label: "Updated" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((item): DataTableRow => {
+            const flowLabel = item.flow.replaceAll("_", " ");
+            const courierText = item.courierProvider ?? "—";
+            const trackingText = item.trackingNumber ?? item.pickupReference ?? "—";
+            const updatedText = item.updatedAt.toLocaleString("en-IN");
+            return {
+              id: item.id,
+              cells: [
+                <Link key="b" href={`/admin/shipments/${item.id}`}>
+                  {item.bookingNumber}
+                </Link>,
+                item.customer?.fullName ?? "—",
+                flowLabel,
+                <span key="s">
                   <StatusBadge status={item.status} />
                   {item.status === "EXCEPTION" && (
                     <span className="exception exception-critical">Exception</span>
                   )}
-                </td>
-                <td>{item.courierProvider ?? "—"}</td>
-                <td>{item.trackingNumber ?? item.pickupReference ?? "—"}</td>
-                <td>{item.zone.name}</td>
-                <td>{item.updatedAt.toLocaleString("en-IN")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && <p className="empty-list">No shipments match these filters.</p>}
-      <PaginationNav pathname="/admin/shipments" {...result.pagination} params={raw} />
+                </span>,
+                courierText,
+                trackingText,
+                item.zone.name,
+                updatedText,
+              ],
+              filterValues: [
+                item.bookingNumber,
+                item.customer?.fullName ?? "",
+                flowLabel,
+                item.status,
+                courierText,
+                trackingText,
+                item.zone.name,
+                updatedText,
+              ],
+              sortValues: [
+                item.bookingNumber,
+                item.customer?.fullName ?? "",
+                flowLabel,
+                item.status,
+                courierText,
+                trackingText,
+                item.zone.name,
+                item.updatedAt.getTime(),
+              ],
+            };
+          })}
+          searchPlaceholder="Filter shipments by booking, customer, courier, or tracking ID…"
+          emptyMessage="No shipments match these filters."
+          serverPagination={{ pathname: "/admin/shipments", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

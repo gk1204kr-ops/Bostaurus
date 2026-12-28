@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -29,10 +29,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         </div>
       </div>
       <div className="actions">
-        <Link href="/admin/laboratory?status=QUEUED">Work queue</Link>
-        <Link href="/admin/laboratory?status=IN_PROGRESS">In progress</Link>
-        <Link href="/admin/laboratory?status=SUBMITTED_FOR_REVIEW">Pending review</Link>
-        <Link href="/admin/laboratory?status=COMPLETED">Completed</Link>
+        <Link className="btn-link" href="/admin/laboratory?status=QUEUED">
+          Work queue
+        </Link>
+        <Link className="btn-link" href="/admin/laboratory?status=IN_PROGRESS">
+          In progress
+        </Link>
+        <Link className="btn-link" href="/admin/laboratory?status=SUBMITTED_FOR_REVIEW">
+          Pending review
+        </Link>
+        <Link className="btn-link" href="/admin/laboratory?status=COMPLETED">
+          Completed
+        </Link>
       </div>
       <form className="filter-panel" method="get">
         <label>
@@ -78,44 +86,59 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/laboratory">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Accession</th>
-              <th>Booking</th>
-              <th>Test</th>
-              <th>Sample type</th>
-              <th>Zone</th>
-              <th>Status</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((test) => (
-              <tr key={test.id}>
-                <td>
-                  <Link href={`/admin/laboratory/${test.id}`}>{test.sample.accessionNumber}</Link>
-                </td>
-                <td>{test.booking.bookingNumber}</td>
-                <td>
-                  {test.bookingItem.testCode} · {test.bookingItem.testName}
-                </td>
-                <td>{test.sampleContext?.sampleTypeName ?? "—"}</td>
-                <td>{test.zone.name}</td>
-                <td>
-                  <StatusBadge status={test.status} />
-                </td>
-                <td>{test.createdAt.toLocaleDateString("en-IN")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && (
-        <p className="empty-list">No laboratory work matches these filters.</p>
-      )}
-      <PaginationNav pathname="/admin/laboratory" {...result.pagination} params={raw} />
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "accession", label: "Accession" },
+            { key: "booking", label: "Booking" },
+            { key: "test", label: "Test" },
+            { key: "sampleType", label: "Sample type", filter: "select" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "created", label: "Created" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((test): DataTableRow => {
+            const testLabel = `${test.bookingItem.testCode} · ${test.bookingItem.testName}`;
+            const typeText = test.sampleContext?.sampleTypeName ?? "—";
+            const createdText = test.createdAt.toLocaleDateString("en-IN");
+            return {
+              id: test.id,
+              cells: [
+                <Link key="a" href={`/admin/laboratory/${test.id}`}>
+                  {test.sample.accessionNumber}
+                </Link>,
+                test.booking.bookingNumber,
+                testLabel,
+                typeText,
+                test.zone.name,
+                <StatusBadge key="s" status={test.status} />,
+                createdText,
+              ],
+              filterValues: [
+                test.sample.accessionNumber ?? "",
+                test.booking.bookingNumber,
+                testLabel,
+                typeText,
+                test.zone.name,
+                test.status,
+                createdText,
+              ],
+              sortValues: [
+                test.sample.accessionNumber ?? "",
+                test.booking.bookingNumber,
+                testLabel,
+                typeText,
+                test.zone.name,
+                test.status,
+                test.createdAt.getTime(),
+              ],
+            };
+          })}
+          searchPlaceholder="Filter lab work by accession, booking, test, or zone…"
+          emptyMessage="No laboratory work matches these filters."
+          serverPagination={{ pathname: "/admin/laboratory", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

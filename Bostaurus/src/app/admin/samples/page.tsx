@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -63,45 +63,68 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/samples">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Sample</th>
-              <th>Booking</th>
-              <th>Test</th>
-              <th>Type</th>
-              <th>Status</th>
-              <th>Received</th>
-              <th>Accession</th>
-              <th>Zone</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((sample) => (
-              <tr key={sample.id}>
-                <td>
-                  <Link href={`/admin/lab-intake/${sample.id}`}>{sample.sampleIdentifier}</Link>
-                </td>
-                <td>{sample.bookingNumber}</td>
-                <td>{sample.testName}</td>
-                <td>{sample.sampleType.name}</td>
-                <td>
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "sample", label: "Sample" },
+            { key: "booking", label: "Booking" },
+            { key: "test", label: "Test" },
+            { key: "type", label: "Type", filter: "select" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "received", label: "Received" },
+            { key: "accession", label: "Accession" },
+            { key: "zone", label: "Zone", filter: "select" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((sample): DataTableRow => {
+            const receivedText = sample.receivedAt?.toLocaleString("en-IN") ?? "—";
+            const accessionText = sample.accessionNumber ?? "—";
+            const zoneText = sample.zone?.name ?? "—";
+            return {
+              id: sample.id,
+              cells: [
+                <Link key="sa" href={`/admin/lab-intake/${sample.id}`}>
+                  {sample.sampleIdentifier}
+                </Link>,
+                sample.bookingNumber,
+                sample.testName,
+                sample.sampleType.name,
+                <span key="st">
                   <StatusBadge status={sample.status} />
                   {sample.status === "REJECTED" && (
                     <span className="exception exception-critical">Rejected</span>
                   )}
-                </td>
-                <td>{sample.receivedAt?.toLocaleString("en-IN") ?? "—"}</td>
-                <td>{sample.accessionNumber ?? "—"}</td>
-                <td>{sample.zone?.name ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && <p className="empty-list">No samples match these filters.</p>}
-      <PaginationNav pathname="/admin/samples" {...result.pagination} params={raw} />
+                </span>,
+                receivedText,
+                accessionText,
+                zoneText,
+              ],
+              filterValues: [
+                sample.sampleIdentifier ?? "",
+                sample.bookingNumber ?? "",
+                sample.testName ?? "",
+                sample.sampleType.name,
+                sample.status,
+                receivedText,
+                accessionText,
+                zoneText,
+              ],
+              sortValues: [
+                sample.sampleIdentifier ?? "",
+                sample.bookingNumber ?? "",
+                sample.testName ?? "",
+                sample.sampleType.name,
+                sample.status,
+                sample.receivedAt?.getTime() ?? 0,
+                accessionText,
+                zoneText,
+              ],
+            };
+          })}
+          searchPlaceholder="Filter samples by ID, booking, test, accession, or zone…"
+          emptyMessage="No samples match these filters."
+          serverPagination={{ pathname: "/admin/samples", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -120,49 +121,45 @@ export function ZoneManagement({ items, pagination }: { items: ZoneDto[]; pagina
         <p role="status">{message}</p>
       </section>
       <section className="overview-panel management-panel">
-        <h2>Zones</h2>
-        {!items.length && <p>No zones yet. Create an operational zone above.</p>}
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((z) => (
-                <tr key={z.id}>
-                  <td>{z.code}</td>
-                  <td>{z.name}</td>
-                  <td>
-                    <StatusBadge status={z.isActive ? "ACTIVE" : "INACTIVE"} />
-                  </td>
-                  <td>
-                    <div className="actions">
-                      <button disabled={busy} onClick={() => setSelected(z)}>
-                        Edit
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          void mutate("zones/" + z.id + "/active", "PATCH", {
-                            isActive: !z.isActive,
-                          })
-                        }
-                      >
-                        {z.isActive ? "Deactivate" : "Activate"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Pager pagination={pagination} />
+        <DataTable
+          title="Zones"
+          subtitle="Filter by code, name, or active status."
+          columns={[
+            { key: "code", label: "Code" },
+            { key: "name", label: "Name" },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+            { key: "actions", label: "Actions", filter: "none" },
+          ]}
+          rows={items.map((z): DataTableRow => ({
+            id: z.id,
+            cells: [
+              z.code,
+              z.name,
+              <StatusBadge key="s" status={z.isActive ? "ACTIVE" : "INACTIVE"} />,
+              <div key="a" className="table-actions">
+                <button type="button" disabled={busy} onClick={() => setSelected(z)}>
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className={z.isActive ? "btn-danger" : ""}
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate("zones/" + z.id + "/active", "PATCH", {
+                      isActive: !z.isActive,
+                    })
+                  }
+                >
+                  {z.isActive ? "Deactivate" : "Activate"}
+                </button>
+              </div>,
+            ],
+            filterValues: [z.code, z.name, z.isActive ? "Active" : "Inactive", ""],
+          }))}
+          searchPlaceholder="Search zones by code or name…"
+          emptyMessage="No zones match your filters."
+          serverPagination={{ pathname: "/admin/zones", ...pagination }}
+        />
       </section>
     </>
   );
@@ -255,123 +252,132 @@ export function StaffManagement({
         <p role="status">{message}</p>
       </section>
       <section className="overview-panel management-panel">
-        <h2>Staff</h2>
-        {!items.length && <p>No staff found.</p>}
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Staff Member</th>
-                <th>Role</th>
-                <th>Zone Scope</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((user) => (
-                <tr key={user.id}>
-                  <td>
-                    <strong>{user.name}</strong>
-                    <small>{user.email}</small>
-                  </td>
-                  <td>
-                    <form
-                      className="table-actions"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void mutate("staff/" + user.id + "/role", "PATCH", {
-                          role: new FormData(e.currentTarget).get("role"),
-                        });
-                      }}
-                    >
-                      <select
-                        name="role"
-                        aria-label={`Role for ${user.name}`}
-                        defaultValue={user.roles[0] ?? "LAB_ASSISTANT"}
-                        disabled={busy || user.id === actorId}
-                      >
-                        {staffRoles.map((r) => (
-                          <option key={r}>{r}</option>
-                        ))}
-                      </select>
-                      <button type="submit" disabled={busy || user.id === actorId}>
-                        Update
+        <DataTable
+          title="Staff"
+          subtitle="Filter staff by name, email, role, zone assignment, or status."
+          columns={[
+            { key: "member", label: "Staff Member" },
+            { key: "role", label: "Role", filter: "select", filterOptions: [...staffRoles] },
+            { key: "zones", label: "Zone Scope" },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+            { key: "actions", label: "Actions", filter: "none" },
+          ] as DataTableColumn[]}
+          rows={items.map((user): DataTableRow => {
+            const primaryRole = user.roles[0] ?? "LAB_ASSISTANT";
+            const zoneText = user.roles.includes("SUPER_ADMIN")
+              ? "All active zones"
+              : user.zones
+                  .filter((zone) => zone.isActive)
+                  .map((zone) => zone.name)
+                  .join(", ") || "No zones assigned";
+            return {
+              id: user.id,
+              cells: [
+                <span key="m">
+                  <strong>{user.name}</strong>
+                  <small>{user.email}</small>
+                </span>,
+                <form
+                  key="r"
+                  className="table-actions"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void mutate("staff/" + user.id + "/role", "PATCH", {
+                      role: new FormData(e.currentTarget).get("role"),
+                    });
+                  }}
+                >
+                  <select
+                    name="role"
+                    aria-label={`Role for ${user.name}`}
+                    defaultValue={primaryRole}
+                    disabled={busy || user.id === actorId}
+                  >
+                    {staffRoles.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                  <button type="submit" disabled={busy || user.id === actorId}>
+                    Update
+                  </button>
+                </form>,
+                user.roles.includes("SUPER_ADMIN") ? (
+                  <span key="z">All active zones</span>
+                ) : (
+                  <form
+                    key="z"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const d = new FormData(e.currentTarget);
+                      void mutate("staff/" + user.id + "/zones", "PATCH", {
+                        zoneIds: d.getAll("zoneIds"),
+                      });
+                    }}
+                  >
+                    <details>
+                      <summary>{zoneText}</summary>
+                      <div className="zone-checkbox-grid">
+                        {zones
+                          .filter((zone) => zone.isActive)
+                          .map((zone) => (
+                            <label key={zone.id}>
+                              <input
+                                type="checkbox"
+                                name="zoneIds"
+                                value={zone.id}
+                                defaultChecked={user.zones.some(
+                                  (assigned) => assigned.id === zone.id && assigned.isActive,
+                                )}
+                              />
+                              {zone.name}
+                            </label>
+                          ))}
+                      </div>
+                      <button type="submit" disabled={busy}>
+                        Save zones
                       </button>
-                    </form>
-                  </td>
-                  <td>
-                    {user.roles.includes("SUPER_ADMIN") ? (
-                      <span>All active zones</span>
-                    ) : (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const d = new FormData(e.currentTarget);
-                          void mutate("staff/" + user.id + "/zones", "PATCH", {
-                            zoneIds: d.getAll("zoneIds"),
-                          });
-                        }}
-                      >
-                        <details>
-                          <summary>
-                            {user.zones
-                              .filter((zone) => zone.isActive)
-                              .map((zone) => zone.name)
-                              .join(", ") || "No zones assigned"}
-                          </summary>
-                          <div className="zone-checkbox-grid">
-                            {zones
-                              .filter((zone) => zone.isActive)
-                              .map((zone) => (
-                                <label key={zone.id}>
-                                  <input
-                                    type="checkbox"
-                                    name="zoneIds"
-                                    value={zone.id}
-                                    defaultChecked={user.zones.some(
-                                      (assigned) => assigned.id === zone.id && assigned.isActive,
-                                    )}
-                                  />
-                                  {zone.name}
-                                </label>
-                              ))}
-                          </div>
-                          <button type="submit" disabled={busy}>
-                            Save zones
-                          </button>
-                        </details>
-                      </form>
-                    )}
-                  </td>
-                  <td>
-                    <StatusBadge status={user.isActive ? "ACTIVE" : "INACTIVE"} />
-                  </td>
-                  <td>
-                    <div className="table-actions">
-                      <button type="button" disabled={busy} onClick={() => setSelected(user)}>
-                        Edit profile
-                      </button>
-                      <button
-                        type="button"
-                        className={user.isActive ? "btn-danger" : ""}
-                        disabled={busy || user.id === actorId}
-                        onClick={() =>
-                          void mutate("staff/" + user.id + "/active", "PATCH", {
-                            isActive: !user.isActive,
-                          })
-                        }
-                      >
-                        {user.isActive ? "Deactivate" : "Activate"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Pager pagination={pagination} />
+                    </details>
+                  </form>
+                ),
+                <StatusBadge key="s" status={user.isActive ? "ACTIVE" : "INACTIVE"} />,
+                <div key="a" className="table-actions">
+                  <button type="button" disabled={busy} onClick={() => setSelected(user)}>
+                    Edit profile
+                  </button>
+                  <button
+                    type="button"
+                    className={user.isActive ? "btn-danger" : ""}
+                    disabled={busy || user.id === actorId}
+                    onClick={() =>
+                      void mutate("staff/" + user.id + "/active", "PATCH", {
+                        isActive: !user.isActive,
+                      })
+                    }
+                  >
+                    {user.isActive ? "Deactivate" : "Activate"}
+                  </button>
+                </div>,
+              ],
+              filterValues: [
+                `${user.name} ${user.email ?? ""}`,
+                primaryRole,
+                zoneText,
+                user.isActive ? "Active" : "Inactive",
+                "",
+              ],
+              sortValues: [
+                user.name,
+                primaryRole,
+                zoneText,
+                user.isActive ? "Active" : "Inactive",
+                "",
+              ],
+            };
+          })}
+          searchPlaceholder="Search staff by name, email, role, or zone…"
+          emptyMessage="No staff members match your filters."
+          serverPagination={{ pathname: "/admin/staff", ...pagination }}
+        />
       </section>
     </>
   );

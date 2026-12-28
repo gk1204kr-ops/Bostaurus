@@ -1,9 +1,9 @@
 "use client";
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { writeCatalogue } from "./requests";
 
 type TestChoice = { id: string; code: string; name: string };
@@ -32,21 +32,8 @@ export function PackageManagement({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const [activePackage, setActivePackage] = useState<Package | null>(null);
   const router = useRouter();
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q
-      ? packages.filter((p) =>
-          `${p.code} ${p.name} ${p.tests.map((t) => t.name).join(" ")}`.toLowerCase().includes(q),
-        )
-      : packages;
-  }, [packages, search]);
-
-  const paged = paginateSlice(filtered, page, 10);
 
   async function submit(action: () => Promise<void>, form?: HTMLFormElement) {
     setBusy(true);
@@ -112,74 +99,67 @@ export function PackageManagement({
         </section>
       )}
       <section className="overview-panel management-panel">
-        <div className="table-toolbar">
-          <h2>Packages</h2>
-          <label>
-            Search packages
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Code, name, or test…"
-            />
-          </label>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Package</th>
-                <th>Included Tests</th>
-                <th>Current Price</th>
-                <th>Status</th>
-                {(canManage || canPrice) && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <strong>{item.name}</strong>
-                    <small>{item.code}</small>
-                  </td>
-                  <td>
-                    {item.tests.length
-                      ? item.tests.map((test) => test.name).join(", ")
-                      : "No tests assigned"}
-                  </td>
-                  <td>
-                    {item.currentPrice
-                      ? `${item.currentPrice.currency} ${item.currentPrice.amount}`
-                      : "Not priced"}
-                  </td>
-                  <td>
-                    <StatusBadge status={item.currentPrice ? "ACTIVE" : "NOT PRICED"} />
-                  </td>
-                  {(canManage || canPrice) && (
-                    <td>
+        <DataTable
+          title="Packages"
+          subtitle="Filter packages by name, code, included tests, price, or status."
+          columns={[
+            { key: "pkg", label: "Package" },
+            { key: "tests", label: "Included Tests" },
+            { key: "price", label: "Current Price" },
+            { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Not Priced"] },
+            ...(canManage || canPrice
+              ? [{ key: "actions", label: "Actions", filter: "none" as const }]
+              : []),
+          ] as DataTableColumn[]}
+          rows={packages.map((item): DataTableRow => {
+            const testsText = item.tests.length
+              ? item.tests.map((test) => test.name).join(", ")
+              : "No tests assigned";
+            const priceText = item.currentPrice
+              ? `${item.currentPrice.currency} ${item.currentPrice.amount}`
+              : "Not priced";
+            const statusText = item.currentPrice ? "Active" : "Not Priced";
+            return {
+              id: item.id,
+              cells: [
+                <span key="p">
+                  <strong>{item.name}</strong>
+                  <small>{item.code}</small>
+                </span>,
+                testsText,
+                priceText,
+                <StatusBadge key="s" status={item.currentPrice ? "ACTIVE" : "NOT PRICED"} />,
+                ...(canManage || canPrice
+                  ? [
                       <button
+                        key="a"
                         type="button"
                         disabled={busy}
                         onClick={() => setActivePackage(item)}
                       >
                         Manage tests &amp; price
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!filtered.length && <p>No packages found.</p>}
-        <ClientPagination
-          page={paged.page}
-          pageSize={paged.pageSize}
-          total={paged.total}
-          onPageChange={setPage}
+                      </button>,
+                    ]
+                  : []),
+              ],
+              filterValues: [
+                `${item.name} ${item.code}`,
+                testsText,
+                priceText,
+                statusText,
+                ...(canManage || canPrice ? [""] : []),
+              ],
+              sortValues: [
+                item.name,
+                testsText,
+                Number(item.currentPrice?.amount ?? -1),
+                statusText,
+                ...(canManage || canPrice ? [""] : []),
+              ],
+            };
+          })}
+          searchPlaceholder="Search packages by code, name, or test…"
+          emptyMessage="No packages found."
         />
       </section>
 

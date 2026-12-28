@@ -1,7 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
-import { type FormEvent, useMemo, useState } from "react";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { writeCatalogue } from "./requests";
 
@@ -58,17 +58,6 @@ export function ReferenceManagement({
   canManage?: boolean;
 }) {
   const [selected, setSelected] = useState<CatalogueItem | null>(null);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q
-      ? items.filter((item) => `${item.code} ${item.name} ${item.description ?? ""}`.toLowerCase().includes(q))
-      : items;
-  }, [items, search]);
-
-  const paged = paginateSlice(filtered, page, 10);
 
   return (
     <Mutation>
@@ -187,79 +176,67 @@ export function ReferenceManagement({
             </section>
           )}
           <section className="overview-panel management-panel">
-            <div className="table-toolbar">
-              <h2>Existing</h2>
-              <label>
-                Search records
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Code or name…"
-                />
-              </label>
-            </div>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    {parameter && <th>Result type</th>}
-                    {(kind === "sample-types" || parameter) && <th>Default unit</th>}
-                    <th>Status</th>
-                    {canManage && <th>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.rows.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.code}</td>
-                      <td>
-                        <strong>{item.name}</strong>
-                        {item.description && <small>{item.description}</small>}
-                      </td>
-                      {parameter && <td>{item.resultType ?? "—"}</td>}
-                      {(kind === "sample-types" || parameter) && (
-                        <td>{item.defaultUnit ?? "—"}</td>
-                      )}
-                      <td>
-                        <StatusBadge status={item.isActive ? "ACTIVE" : "INACTIVE"} />
-                      </td>
-                      {canManage && (
-                        <td>
-                          <div className="table-actions">
-                            <button type="button" disabled={busy} onClick={() => setSelected(item)}>
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void save(kind + "/" + item.id + "/active", "PATCH", {
-                                  isActive: !item.isActive,
-                                })
-                              }
-                            >
-                              {item.isActive ? "Deactivate" : "Activate"}
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!filtered.length && <p>No records match your filter.</p>}
-            <ClientPagination
-              page={paged.page}
-              pageSize={paged.pageSize}
-              total={paged.total}
-              onPageChange={setPage}
+            <DataTable
+              title="Existing"
+              subtitle="Filter any column below or sort alphabetically."
+              columns={[
+                { key: "code", label: "Code" },
+                { key: "name", label: "Name" },
+                ...(parameter ? [{ key: "resultType", label: "Result type", filter: "select" as const }] : []),
+                ...(kind === "sample-types" || parameter
+                  ? [{ key: "defaultUnit", label: "Default unit" }]
+                  : []),
+                { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+                ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
+              ] as DataTableColumn[]}
+              rows={items.map((item): DataTableRow => {
+                const cells: React.ReactNode[] = [
+                  item.code,
+                  <span key="n">
+                    <strong>{item.name}</strong>
+                    {item.description && <small>{item.description}</small>}
+                  </span>,
+                ];
+                const filterValues: string[] = [
+                  item.code,
+                  `${item.name} ${item.description ?? ""}`,
+                ];
+                if (parameter) {
+                  cells.push(item.resultType ?? "—");
+                  filterValues.push(item.resultType ?? "");
+                }
+                if (kind === "sample-types" || parameter) {
+                  cells.push(item.defaultUnit ?? "—");
+                  filterValues.push(item.defaultUnit ?? "");
+                }
+                cells.push(<StatusBadge key="s" status={item.isActive ? "ACTIVE" : "INACTIVE"} />);
+                filterValues.push(item.isActive ? "Active" : "Inactive");
+                if (canManage) {
+                  cells.push(
+                    <div key="a" className="table-actions">
+                      <button type="button" disabled={busy} onClick={() => setSelected(item)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className={item.isActive ? "btn-danger" : ""}
+                        disabled={busy}
+                        onClick={() =>
+                          void save(kind + "/" + item.id + "/active", "PATCH", {
+                            isActive: !item.isActive,
+                          })
+                        }
+                      >
+                        {item.isActive ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>,
+                  );
+                  filterValues.push("");
+                }
+                return { id: item.id, cells, filterValues };
+              })}
+              searchPlaceholder="Search by code, name, or description…"
+              emptyMessage="No records match your filter."
             />
           </section>
         </>

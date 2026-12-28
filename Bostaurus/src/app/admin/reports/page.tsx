@@ -1,7 +1,7 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
 import { GenerateReportButton } from "@/components/reports/report-actions";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -31,11 +31,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         </div>
       </div>
       <div className="actions">
-        <Link href="/admin/reports?queue=READY_TO_GENERATE">Ready to generate</Link>
-        <Link href="/admin/reports?queue=AWAITING_VERIFICATION">Pending verification</Link>
-        <Link href="/admin/reports?queue=VERIFIED">Verified</Link>
-        <Link href="/admin/reports?queue=PUBLISHED">Published</Link>
-        <Link href="/admin/reports">All reports</Link>
+        <Link className="btn-link" href="/admin/reports?queue=READY_TO_GENERATE">
+          Ready to generate
+        </Link>
+        <Link className="btn-link" href="/admin/reports?queue=AWAITING_VERIFICATION">
+          Pending verification
+        </Link>
+        <Link className="btn-link" href="/admin/reports?queue=VERIFIED">
+          Verified
+        </Link>
+        <Link className="btn-link" href="/admin/reports?queue=PUBLISHED">
+          Published
+        </Link>
+        <Link className="btn-link" href="/admin/reports">
+          All reports
+        </Link>
       </div>
       <form className="filter-panel" method="get">
         {query.queue && <input type="hidden" name="queue" value={query.queue} />}
@@ -65,51 +75,58 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>{ready ? "Accession" : "Report"}</th>
-              <th>Booking</th>
-              <th>Sample</th>
-              <th>Zone</th>
-              <th>{ready ? "Completed tests" : "Status"}</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ready
-              ? result.readySamples.map((sample) => (
-                  <tr key={sample.id}>
-                    <td>{sample.accessionNumber}</td>
-                    <td>{sample.booking.bookingNumber}</td>
-                    <td>{sample.sampleTypeName}</td>
-                    <td>{sample.zone.name}</td>
-                    <td>{sample.completedTestCount}</td>
-                    <td>
-                      {actor.permissions.includes("REPORT:GENERATE") ? (
-                        <GenerateReportButton sampleId={sample.id} />
-                      ) : (
-                        "Read only"
-                      )}
-                    </td>
-                  </tr>
-                ))
-              : result.items.map((report) => (
-                  <tr key={report.id}>
-                    <td>
-                      <Link href={`/admin/reports/${report.id}`}>{report.reportNumber}</Link>
-                    </td>
-                    <td>{report.booking.bookingNumber}</td>
-                    <td>
-                      {report.sample.accessionNumber} · {report.sample.sampleTypeName}
-                    </td>
-                    <td>{report.zone.name}</td>
-                    <td>
-                      <StatusBadge status={report.status} />
-                    </td>
-                    <td>
-                      <div className="actions">
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "primary", label: ready ? "Accession" : "Report" },
+            { key: "booking", label: "Booking" },
+            { key: "sample", label: "Sample" },
+            { key: "zone", label: "Zone", filter: "select" },
+            {
+              key: "status",
+              label: ready ? "Completed tests" : "Status",
+              filter: ready ? "text" : "select",
+            },
+            { key: "action", label: "Action", filter: "none" },
+          ] as DataTableColumn[]}
+          rows={
+            ready
+              ? result.readySamples.map((sample): DataTableRow => ({
+                  id: sample.id,
+                  cells: [
+                    sample.accessionNumber ?? "—",
+                    sample.booking.bookingNumber,
+                    sample.sampleTypeName,
+                    sample.zone.name,
+                    String(sample.completedTestCount),
+                    actor.permissions.includes("REPORT:GENERATE") ? (
+                      <GenerateReportButton key="g" sampleId={sample.id} />
+                    ) : (
+                      "Read only"
+                    ),
+                  ],
+                  filterValues: [
+                    sample.accessionNumber ?? "",
+                    sample.booking.bookingNumber,
+                    sample.sampleTypeName,
+                    sample.zone.name,
+                    String(sample.completedTestCount),
+                    "",
+                  ],
+                }))
+              : result.items.map((report): DataTableRow => {
+                  const sampleText = `${report.sample.accessionNumber} · ${report.sample.sampleTypeName}`;
+                  return {
+                    id: report.id,
+                    cells: [
+                      <Link key="r" href={`/admin/reports/${report.id}`}>
+                        {report.reportNumber}
+                      </Link>,
+                      report.booking.bookingNumber,
+                      sampleText,
+                      report.zone.name,
+                      <StatusBadge key="s" status={report.status} />,
+                      <div key="a" className="actions">
                         <Link href={`/admin/reports/${report.id}`}>Open</Link>
                         {report.currentVersion && (
                           <a
@@ -119,17 +136,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                             Download PDF
                           </a>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.pagination.total && (
-        <p className="empty-list">No report work matches these filters.</p>
-      )}
-      <PaginationNav pathname="/admin/reports" {...result.pagination} params={raw} />
+                      </div>,
+                    ],
+                    filterValues: [
+                      report.reportNumber,
+                      report.booking.bookingNumber,
+                      sampleText,
+                      report.zone.name,
+                      report.status,
+                      "",
+                    ],
+                  };
+                })
+          }
+          searchPlaceholder="Filter reports by number, accession, booking, sample, or zone…"
+          emptyMessage="No report work matches these filters."
+          serverPagination={{ pathname: "/admin/reports", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

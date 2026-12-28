@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -79,52 +79,73 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/pickup-requests">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Booking</th>
-              <th>Customer</th>
-              <th>Status</th>
-              <th>Scheduled</th>
-              <th>Reference</th>
-              <th>Zone</th>
-              <th>Attention</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((item) => {
-              return (
-                <tr key={item.id}>
-                  <td>
-                    <Link href={`/admin/shipments/${item.id}`}>{item.bookingNumber}</Link>
-                  </td>
-                  <td>{item.customer?.fullName}</td>
-                  <td>
-                    <StatusBadge status={item.status} />
-                  </td>
-                  <td>{item.scheduledPickupAt?.toLocaleString("en-IN") ?? "—"}</td>
-                  <td>{item.pickupReference ?? "—"}</td>
-                  <td>{item.zone.name}</td>
-                  <td>
-                    {item.pickupOverdue ? (
-                      <span className="exception exception-critical">Overdue pickup</span>
-                    ) : item.status === "PICKUP_REQUESTED" ? (
-                      <span className="exception exception-warning">Needs scheduling</span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && (
-        <p className="empty-list">No pickup requests match these filters.</p>
-      )}
-      <PaginationNav pathname="/admin/pickup-requests" {...result.pagination} params={raw} />
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "booking", label: "Booking" },
+            { key: "customer", label: "Customer" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "scheduled", label: "Scheduled" },
+            { key: "reference", label: "Reference" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "attention", label: "Attention", filter: "select" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((item): DataTableRow => {
+            const schedText = item.scheduledPickupAt?.toLocaleString("en-IN") ?? "—";
+            const refText = item.pickupReference ?? "—";
+            const attentionText = item.pickupOverdue
+              ? "Overdue pickup"
+              : item.status === "PICKUP_REQUESTED"
+                ? "Needs scheduling"
+                : "Normal";
+            return {
+              id: item.id,
+              cells: [
+                <Link key="b" href={`/admin/shipments/${item.id}`}>
+                  {item.bookingNumber}
+                </Link>,
+                item.customer?.fullName ?? "—",
+                <StatusBadge key="s" status={item.status} />,
+                schedText,
+                refText,
+                item.zone.name,
+                item.pickupOverdue ? (
+                  <span key="a" className="exception exception-critical">
+                    Overdue pickup
+                  </span>
+                ) : item.status === "PICKUP_REQUESTED" ? (
+                  <span key="a" className="exception exception-warning">
+                    Needs scheduling
+                  </span>
+                ) : (
+                  "—"
+                ),
+              ],
+              filterValues: [
+                item.bookingNumber,
+                item.customer?.fullName ?? "",
+                item.status,
+                schedText,
+                refText,
+                item.zone.name,
+                attentionText,
+              ],
+              sortValues: [
+                item.bookingNumber,
+                item.customer?.fullName ?? "",
+                item.status,
+                item.scheduledPickupAt?.getTime() ?? 0,
+                refText,
+                item.zone.name,
+                attentionText,
+              ],
+            };
+          })}
+          searchPlaceholder="Filter pickup requests by booking, customer, reference, or zone…"
+          emptyMessage="No pickup requests match these filters."
+          serverPagination={{ pathname: "/admin/pickup-requests", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

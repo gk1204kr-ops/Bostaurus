@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PaginationNav } from "@/components/operations/pagination-nav";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -46,37 +46,53 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <Link href="/admin/customers">Clear</Link>
         </div>
       </form>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Customer</th>
-              <th>Contact</th>
-              <th>Visible bookings</th>
-              <th>Zones</th>
-              <th>Last booking</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((customer) => (
-              <tr key={customer.id}>
-                <td>
-                  <Link href={`/admin/customers/${customer.id}`}>{customer.fullName}</Link>
-                </td>
-                <td>
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "customer", label: "Customer" },
+            { key: "contact", label: "Contact" },
+            { key: "bookings", label: "Visible bookings" },
+            { key: "zones", label: "Zones" },
+            { key: "lastBooking", label: "Last booking" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((customer): DataTableRow => {
+            const zoneNames = customer.zones.map((zone) => zone.name).join(", ");
+            const lastText = customer.lastBookingAt?.toLocaleString("en-IN") ?? "—";
+            return {
+              id: customer.id,
+              cells: [
+                <Link key="n" href={`/admin/customers/${customer.id}`}>
+                  {customer.fullName}
+                </Link>,
+                <span key="c">
                   {customer.phone}
                   <small>{customer.email}</small>
-                </td>
-                <td>{customer.bookingCount}</td>
-                <td>{customer.zones.map((zone) => zone.name).join(", ")}</td>
-                <td>{customer.lastBookingAt?.toLocaleString("en-IN") ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!result.items.length && <p className="empty-list">No customers match these filters.</p>}
-      <PaginationNav pathname="/admin/customers" {...result.pagination} params={raw} />
+                </span>,
+                String(customer.bookingCount),
+                zoneNames || "—",
+                lastText,
+              ],
+              filterValues: [
+                customer.fullName,
+                `${customer.phone ?? ""} ${customer.email ?? ""}`,
+                String(customer.bookingCount),
+                zoneNames,
+                lastText,
+              ],
+              sortValues: [
+                customer.fullName,
+                customer.phone ?? "",
+                customer.bookingCount,
+                zoneNames,
+                customer.lastBookingAt?.getTime() ?? 0,
+              ],
+            };
+          })}
+          searchPlaceholder="Filter customers by name, phone, email, or zone…"
+          emptyMessage="No customers match these filters."
+          serverPagination={{ pathname: "/admin/customers", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

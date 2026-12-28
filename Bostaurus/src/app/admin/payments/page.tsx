@@ -1,5 +1,5 @@
 import { StatusBadge } from "@/components/ui/status-badge";
-import { PaginationNav } from "@/components/operations/pagination-nav";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import Link from "next/link";
 import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
@@ -26,51 +26,74 @@ export default async function Page({
         Read-only attempts for {actor.globalZoneAccess ? "all zones" : "your assigned zones"}.
         Pending and exception records need follow-up before fulfilment.
       </p>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Booking</th>
-              <th>Customer</th>
-              <th>Zone</th>
-              <th>Provider</th>
-              <th>Amount</th>
-              <th>Status</th>
-              <th>Order / payment</th>
-              <th>Created</th>
-              <th>Verified</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.items.map((payment) => (
-              <tr key={payment.id}>
-                <td>
-                  <Link href={"/admin/payments/" + payment.id}>{payment.bookingNumber}</Link>
-                </td>
-                <td>{payment.customer?.fullName}</td>
-                <td>{payment.zone.name}</td>
-                <td>{payment.provider}</td>
-                <td>
-                  {payment.currency} {payment.amount}
-                </td>
-                <td>
+      <section className="overview-panel management-panel">
+        <DataTable
+          columns={[
+            { key: "booking", label: "Booking" },
+            { key: "customer", label: "Customer" },
+            { key: "zone", label: "Zone", filter: "select" },
+            { key: "provider", label: "Provider", filter: "select" },
+            { key: "amount", label: "Amount" },
+            { key: "status", label: "Status", filter: "select" },
+            { key: "order", label: "Order / payment" },
+            { key: "created", label: "Created" },
+            { key: "verified", label: "Verified" },
+          ] as DataTableColumn[]}
+          rows={result.items.map((payment): DataTableRow => {
+            const amountText = `${payment.currency} ${payment.amount}`;
+            const orderText = `${payment.providerOrderId ?? "Pending order"} ${payment.providerPaymentId ?? ""}`.trim();
+            const createdText = payment.createdAt.toLocaleString("en-IN");
+            const verifiedText = payment.verifiedAt?.toLocaleString("en-IN") ?? "—";
+            return {
+              id: payment.id,
+              cells: [
+                <Link key="b" href={"/admin/payments/" + payment.id}>
+                  {payment.bookingNumber}
+                </Link>,
+                payment.customer?.fullName ?? "—",
+                payment.zone.name,
+                payment.provider,
+                amountText,
+                <span key="s">
                   <StatusBadge status={payment.status} />
                   {payment.exception ? " — EXCEPTION" : ""}
-                </td>
-                <td>
+                </span>,
+                <span key="o">
                   {payment.providerOrderId ?? "Pending order"}
-                  <br />
-                  {payment.providerPaymentId ?? ""}
-                </td>
-                <td>{payment.createdAt.toLocaleString("en-IN")}</td>
-                <td>{payment.verifiedAt?.toLocaleString("en-IN") ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {result.items.length === 0 && <p>No payment attempts are visible in your zones yet.</p>}
-      <PaginationNav pathname="/admin/payments" {...result.pagination} params={raw} />
+                  {payment.providerPaymentId && <small>{payment.providerPaymentId}</small>}
+                </span>,
+                createdText,
+                verifiedText,
+              ],
+              filterValues: [
+                payment.bookingNumber,
+                payment.customer?.fullName ?? "",
+                payment.zone.name,
+                payment.provider,
+                amountText,
+                payment.status,
+                orderText,
+                createdText,
+                verifiedText,
+              ],
+              sortValues: [
+                payment.bookingNumber,
+                payment.customer?.fullName ?? "",
+                payment.zone.name,
+                payment.provider,
+                Number(payment.amount),
+                payment.status,
+                orderText,
+                payment.createdAt.getTime(),
+                payment.verifiedAt?.getTime() ?? 0,
+              ],
+            };
+          })}
+          searchPlaceholder="Filter payments by booking, customer, order ID, or status…"
+          emptyMessage="No payment attempts are visible in your zones yet."
+          serverPagination={{ pathname: "/admin/payments", ...result.pagination, params: raw }}
+        />
+      </section>
     </div>
   );
 }

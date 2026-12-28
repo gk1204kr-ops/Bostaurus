@@ -2,6 +2,7 @@ import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
 import { listCmsItems } from "@/server/modules/cms/service";
 import { CmsCrudManager, type CmsTabConfig } from "@/components/cms/cms-crud-manager";
+import { CmsSubnav } from "@/components/cms/cms-subnav";
 
 export default async function CmsEditorialPage() {
   const actor = await requirePageAccess("CMS:VIEW");
@@ -91,6 +92,7 @@ export default async function CmsEditorialPage() {
       <p className="eyebrow">CONTENT MANAGEMENT SYSTEM</p>
       <h1>Blog, News &amp; Resources</h1>
       <p>Publish scientific articles, lab announcements, and downloadable sampling guides.</p>
+      <CmsSubnav activeHref="/admin/cms/editorial" />
       <CmsCrudManager tabs={tabs} canManage={canManage} />
     </div>
   );

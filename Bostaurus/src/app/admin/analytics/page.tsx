@@ -1,4 +1,5 @@
 import { requirePageAccess } from "@/server/auth/http";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { getPrisma } from "@/server/db/prisma";
 import { analyticsQuerySchema } from "@/server/modules/analytics/schemas";
 import { getOperationalAnalytics } from "@/server/modules/analytics/service";
@@ -94,91 +95,74 @@ export default async function AnalyticsPage({
         ))}
       </section>
       <section className="overview-panel management-panel">
-        <h2>Performance Breakdown</h2>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Domain</th>
-                <th>Metric</th>
-                <th>Observed Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {analytics.commercial && (
-                <>
-                  <tr>
-                    <td>Commercial</td>
-                    <td>Total Bookings</td>
-                    <td>{analytics.commercial.bookings}</td>
-                  </tr>
-                  <tr>
-                    <td>Commercial</td>
-                    <td>Booking Value</td>
-                    <td>₹{analytics.commercial.bookingValue}</td>
-                  </tr>
-                  <tr>
-                    <td>Commercial</td>
-                    <td>Verified Revenue</td>
-                    <td>₹{analytics.commercial.verifiedRevenue}</td>
-                  </tr>
-                </>
-              )}
-              {analytics.samples && (
-                <>
-                  <tr>
-                    <td>Samples</td>
-                    <td>Total Samples / Rejection Rate</td>
-                    <td>
-                      {analytics.samples.total} ({analytics.samples.rejectionRate}% rejected)
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Samples</td>
-                    <td>Average Receipt Turnaround</td>
-                    <td>
-                      {analytics.samples.averageReceiptTurnaroundHours === null
-                        ? "—"
-                        : `${analytics.samples.averageReceiptTurnaroundHours} h`}
-                    </td>
-                  </tr>
-                </>
-              )}
-              {analytics.logistics && (
-                <tr>
-                  <td>Logistics</td>
-                  <td>Customer Courier vs Bostaurus Pickup</td>
-                  <td>
-                    {analytics.logistics.customerCourier} courier /{" "}
-                    {analytics.logistics.bostaurusPickup} pickup
-                  </td>
-                </tr>
-              )}
-              <tr>
-                <td>Laboratory</td>
-                <td>Tests Completed / Average Processing</td>
-                <td>
-                  {analytics.laboratory.completed} completed (
-                  {analytics.laboratory.averageProcessingHours === null
-                    ? "—"
-                    : `${analytics.laboratory.averageProcessingHours} h`}
-                  )
-                </td>
-              </tr>
-              <tr>
-                <td>Reporting</td>
-                <td>Reports Published / Average Turnaround</td>
-                <td>
-                  {analytics.laboratory.reportsPublished} published (
-                  {analytics.laboratory.averageReportTurnaroundHours === null
-                    ? "—"
-                    : `${analytics.laboratory.averageReportTurnaroundHours} h`}
-                  )
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          title="Performance Breakdown"
+          subtitle="Filter operational KPIs by domain or metric name."
+          columns={[
+            { key: "domain", label: "Domain", filter: "select" },
+            { key: "metric", label: "Metric" },
+            { key: "value", label: "Observed Value" },
+          ] as DataTableColumn[]}
+          rows={[
+            ...(analytics.commercial
+              ? [
+                  ["Commercial", "Total Bookings", String(analytics.commercial.bookings)],
+                  ["Commercial", "Booking Value", `₹${analytics.commercial.bookingValue}`],
+                  ["Commercial", "Verified Revenue", `₹${analytics.commercial.verifiedRevenue}`],
+                ]
+              : []),
+            ...(analytics.samples
+              ? [
+                  [
+                    "Samples",
+                    "Total Samples / Rejection Rate",
+                    `${analytics.samples.total} (${analytics.samples.rejectionRate}% rejected)`,
+                  ],
+                  [
+                    "Samples",
+                    "Average Receipt Turnaround",
+                    analytics.samples.averageReceiptTurnaroundHours === null
+                      ? "—"
+                      : `${analytics.samples.averageReceiptTurnaroundHours} h`,
+                  ],
+                ]
+              : []),
+            ...(analytics.logistics
+              ? [
+                  [
+                    "Logistics",
+                    "Customer Courier vs Bostaurus Pickup",
+                    `${analytics.logistics.customerCourier} courier / ${analytics.logistics.bostaurusPickup} pickup`,
+                  ],
+                ]
+              : []),
+            [
+              "Laboratory",
+              "Tests Completed / Average Processing",
+              `${analytics.laboratory.completed} completed (${
+                analytics.laboratory.averageProcessingHours === null
+                  ? "—"
+                  : `${analytics.laboratory.averageProcessingHours} h`
+              })`,
+            ],
+            [
+              "Reporting",
+              "Reports Published / Average Turnaround",
+              `${analytics.laboratory.reportsPublished} published (${
+                analytics.laboratory.averageReportTurnaroundHours === null
+                  ? "—"
+                  : `${analytics.laboratory.averageReportTurnaroundHours} h`
+              })`,
+            ],
+          ].map(
+            ([domain, metric, val], idx): DataTableRow => ({
+              id: `${domain}-${idx}`,
+              cells: [domain, metric, val],
+              filterValues: [domain, metric, val],
+            }),
+          )}
+          searchPlaceholder="Filter metrics…"
+        />
       </section>
     </div>
   );

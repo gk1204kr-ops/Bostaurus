@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ClientPagination, paginateSlice } from "@/components/ui/client-pagination";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { CmsImageField, CMS_IMAGE_SPECS } from "./cms-image-field";
 
 export type CmsFieldDef = {
   name: string;
@@ -14,6 +15,7 @@ export type CmsFieldDef = {
   fullSpan?: boolean;
   placeholder?: string;
   defaultValue?: string | number | boolean;
+  helpText?: string;
 };
 
 export type CmsItemRecord = { id: string; [key: string]: unknown };
@@ -30,17 +32,16 @@ export type CmsTabConfig = {
     | "faqs";
   label: string;
   fields: CmsFieldDef[];
-  columns: { key: string; label: string }[];
+  columns: { key: string; label: string; filter?: "text" | "select" | "none" }[];
   items: CmsItemRecord[];
 };
 
-async function uploadImageFile(file: File): Promise<string> {
-  const form = new FormData();
-  form.set("image", file);
-  const res = await fetch("/api/v1/admin/cms/upload", { method: "POST", body: form });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error?.message ?? "Image upload failed.");
-  return body.data.imageUrl as string;
+function toSlug(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function CmsCrudManager({
@@ -51,27 +52,26 @@ export function CmsCrudManager({
   canManage: boolean;
 }) {
   const [activeKind, setActiveKind] = useState(tabs[0].kind);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<CmsItemRecord | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [uploadingField, setUploadingField] = useState<string | null>(null);
+  const [slugValue, setSlugValue] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
 
   const currentTab = tabs.find((t) => t.kind === activeKind) ?? tabs[0];
-  const q = search.trim().toLowerCase();
-  const filtered = q
-    ? currentTab.items.filter((item) => JSON.stringify(item).toLowerCase().includes(q))
-    : currentTab.items;
-  const paged = paginateSlice(filtered, page, 10);
+  const hasSlugField = currentTab.fields.some((f) => f.name === "slug");
 
   function startEdit(item: CmsItemRecord | null) {
     setEditing(item);
+    setConfirmDeleteId(null);
     setError("");
     setMessage("");
+    setSlugValue(String(item?.slug ?? ""));
+    setSlugTouched(Boolean(item));
     const nextUrls: Record<string, string> = {};
     for (const f of currentTab.fields) {
       if (f.type === "image") {
@@ -98,6 +98,9 @@ export function CmsCrudManager({
           payload[f.name] = Number(fd.get(f.name) || 0);
         } else if (f.type === "image") {
           payload[f.name] = imageUrls[f.name]?.trim() || String(fd.get(f.name) ?? "").trim() || null;
+        } else if (f.name === "slug") {
+          const val = slugValue.trim() || String(fd.get(f.name) ?? "").trim();
+          payload[f.name] = val.length ? val : null;
         } else {
           const val = String(fd.get(f.name) ?? "").trim();
           payload[f.name] = val.length ? val : null;
@@ -113,9 +116,11 @@ export function CmsCrudManager({
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error?.message ?? "Unable to save CMS item.");
-      setMessage(editing ? "Updated successfully." : "Created successfully.");
+      setMessage(editing ? "✓ Updated and published." : "✓ Created and published.");
       setEditing(null);
       setImageUrls({});
+      setSlugValue("");
+      setSlugTouched(false);
       form.reset();
       router.refresh();
     } catch (err) {
@@ -136,7 +141,8 @@ export function CmsCrudManager({
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error?.message ?? "Unable to delete item.");
-      setMessage("Item deleted.");
+      setMessage("✓ Record deleted.");
+      setConfirmDeleteId(null);
       if (editing?.id === id) setEditing(null);
       router.refresh();
     } catch (err) {
@@ -145,6 +151,117 @@ export function CmsCrudManager({
       setBusy(false);
     }
   }
+
+  const tableColumns: DataTableColumn[] = [
+    ...currentTab.columns.map((col) => {
+      const isImage = col.key.toLowerCase().includes("image");
+      const autoSelect =
+        col.filter ??
+        (isImage
+          ? "none"
+          : ["category", "targetSurface", "kind", "tabGroup", "fileType", "featuredOnHome"].includes(
+                col.key,
+              )
+            ? "select"
+            : "text");
+      return {
+        key: col.key,
+        label: col.label,
+        filter: autoSelect,
+      };
+    }),
+    { key: "displayOrder", label: "Order", filter: "text" },
+    { key: "status", label: "Status", filter: "select", filterOptions: ["Active", "Inactive"] },
+    ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
+  ];
+
+  const tableRows: DataTableRow[] = currentTab.items.map((item) => {
+    const active = Boolean(item.isActive ?? item.isPublished ?? true);
+    const cells: ReactNode[] = currentTab.columns.map((col) => {
+      const val = item[col.key];
+      if (col.key.toLowerCase().includes("image")) {
+        return typeof val === "string" && val ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img className="catalogue-thumb" src={val} alt="" />
+        ) : (
+          <span className="catalogue-thumb-placeholder">No image</span>
+        );
+      }
+      if (typeof val === "boolean") return val ? "Yes" : "No";
+      const s = val === null || val === undefined || val === "" ? "—" : String(val);
+      return s.length > 85 ? `${s.slice(0, 85)}…` : s;
+    });
+    const filterValues: string[] = currentTab.columns.map((col) => {
+      const val = item[col.key];
+      if (typeof val === "boolean") return val ? "Yes" : "No";
+      return val === null || val === undefined ? "" : String(val);
+    });
+    const sortValues: (string | number)[] = currentTab.columns.map((col) => {
+      const val = item[col.key];
+      if (typeof val === "number") return val;
+      if (typeof val === "boolean") return val ? 1 : 0;
+      return val === null || val === undefined ? "" : String(val);
+    });
+
+    const orderNum = Number(item.displayOrder ?? 0);
+    cells.push(String(orderNum), <StatusBadge status={active ? "ACTIVE" : "INACTIVE"} />);
+    filterValues.push(String(orderNum), active ? "Active" : "Inactive");
+    sortValues.push(orderNum, active ? "Active" : "Inactive");
+
+    if (canManage) {
+      const isConfirming = confirmDeleteId === String(item.id);
+      cells.push(
+        <div className="table-actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              startEdit(item);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            Edit
+          </button>
+          {isConfirming ? (
+            <>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={busy}
+                onClick={() => void removeItem(String(item.id))}
+              >
+                Confirm Delete
+              </button>
+              <button type="button" disabled={busy} onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn-danger"
+              disabled={busy}
+              onClick={() => setConfirmDeleteId(String(item.id))}
+            >
+              Delete
+            </button>
+          )}
+        </div>,
+      );
+      filterValues.push("");
+      sortValues.push("");
+    }
+
+    return {
+      id: String(item.id),
+      cells,
+      filterValues,
+      sortValues,
+    };
+  });
+
+  const imageSpec =
+    currentTab.kind === "banners" ? CMS_IMAGE_SPECS.promoBanner : CMS_IMAGE_SPECS.card;
 
   return (
     <>
@@ -158,10 +275,11 @@ export function CmsCrudManager({
             className={tab.kind === currentTab.kind ? "active" : ""}
             onClick={() => {
               setActiveKind(tab.kind);
-              setSearch("");
-              setPage(1);
               setEditing(null);
+              setConfirmDeleteId(null);
               setImageUrls({});
+              setSlugValue("");
+              setSlugTouched(false);
               setError("");
               setMessage("");
             }}
@@ -173,9 +291,11 @@ export function CmsCrudManager({
 
       {canManage && (
         <section className="overview-panel management-panel">
-          <h2>
-            {editing ? `Edit ${currentTab.label}` : `Add ${currentTab.label}`}
-          </h2>
+          <h2>{editing ? `Edit ${currentTab.label}` : `Add New ${currentTab.label}`}</h2>
+          <p>
+            Fill out the fields below and click <strong>Save</strong>. Changes publish straight to
+            your website and mobile app.
+          </p>
           <form key={`${currentTab.kind}:${editing?.id ?? "new"}`} onSubmit={submitForm}>
             <fieldset disabled={busy} className="cms-form-grid">
               {currentTab.fields.map((f) => {
@@ -196,7 +316,10 @@ export function CmsCrudManager({
                   return (
                     <label key={f.name} className={f.fullSpan ? "full-span" : ""}>
                       {f.label}
-                      <select name={f.name} defaultValue={String(rawVal ?? f.options?.[0]?.value ?? "")}>
+                      <select
+                        name={f.name}
+                        defaultValue={String(rawVal ?? f.options?.[0]?.value ?? "")}
+                      >
                         {(f.options ?? []).map((opt) => (
                           <option key={opt.value} value={opt.value}>
                             {opt.label}
@@ -223,43 +346,34 @@ export function CmsCrudManager({
                 if (f.type === "image") {
                   const val = imageUrls[f.name] ?? String(rawVal ?? "");
                   return (
-                    <div key={f.name} className="full-span">
-                      <label>
-                        {f.label} (URL or upload)
-                        <input
-                          name={f.name}
-                          required={f.required}
-                          value={val}
-                          onChange={(e) =>
-                            setImageUrls((prev) => ({ ...prev, [f.name]: e.target.value }))
-                          }
-                          placeholder="/images/figma/home-hero.png or https://..."
-                        />
-                      </label>
-                      <div className="table-actions" style={{ marginTop: 8 }}>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          aria-label={`Upload ${f.label}`}
-                          onChange={async (ev) => {
-                            const file = ev.currentTarget.files?.[0];
-                            if (!file) return;
-                            setUploadingField(f.name);
-                            setError("");
-                            try {
-                              const url = await uploadImageFile(file);
-                              setImageUrls((prev) => ({ ...prev, [f.name]: url }));
-                              setMessage("Image uploaded to Cloudinary.");
-                            } catch (err) {
-                              setError(err instanceof Error ? err.message : "Upload failed.");
-                            } finally {
-                              setUploadingField(null);
-                            }
-                          }}
-                        />
-                        {uploadingField === f.name && <small>Uploading image…</small>}
-                      </div>
-                    </div>
+                    <CmsImageField
+                      key={f.name}
+                      label={f.label}
+                      name={f.name}
+                      value={val}
+                      onChange={(next) => setImageUrls((prev) => ({ ...prev, [f.name]: next }))}
+                      spec={imageSpec}
+                      required={f.required}
+                      disabled={busy}
+                    />
+                  );
+                }
+                if (f.name === "slug") {
+                  return (
+                    <label key={f.name} className={f.fullSpan ? "full-span" : ""}>
+                      {f.label}
+                      <input
+                        name={f.name}
+                        type="text"
+                        required={f.required}
+                        value={slugValue}
+                        onChange={(e) => {
+                          setSlugTouched(true);
+                          setSlugValue(e.target.value);
+                        }}
+                        placeholder={f.placeholder ?? "auto-generated-from-title"}
+                      />
+                    </label>
                   );
                 }
                 return (
@@ -270,6 +384,11 @@ export function CmsCrudManager({
                       type={f.type === "number" ? "number" : "text"}
                       required={f.required}
                       defaultValue={rawVal === null || rawVal === undefined ? "" : String(rawVal)}
+                      onChange={(e) => {
+                        if (f.name === "title" && hasSlugField && !editing && !slugTouched) {
+                          setSlugValue(toSlug(e.target.value));
+                        }
+                      }}
                       placeholder={f.placeholder}
                     />
                   </label>
@@ -277,111 +396,38 @@ export function CmsCrudManager({
               })}
               <div className="actions full-span">
                 <button type="submit" className="btn-primary">
-                  {busy ? "Saving…" : editing ? "Update item" : "Create item"}
+                  {busy ? "Saving…" : editing ? "Update & Publish" : "Create & Publish"}
                 </button>
                 {editing && (
                   <button type="button" onClick={() => startEdit(null)}>
-                    Cancel edit
+                    Cancel Edit
                   </button>
                 )}
               </div>
             </fieldset>
           </form>
-          {error && <p role="alert">{error}</p>}
-          {message && <p role="status">{message}</p>}
+          {error && (
+            <p className="cms-inline-error" role="alert">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="cms-inline-success" role="status">
+              {message}
+            </p>
+          )}
         </section>
       )}
 
       <section className="overview-panel management-panel">
-        <div className="table-toolbar">
-          <h2>{currentTab.label}</h2>
-          <label>
-            Search {currentTab.label.toLowerCase()}
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter records…"
-            />
-          </label>
-        </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                {currentTab.columns.map((col) => (
-                  <th key={col.key}>{col.label}</th>
-                ))}
-                <th>Order</th>
-                <th>Status</th>
-                {canManage && <th>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((item) => {
-                const active = item.isActive ?? item.isPublished ?? true;
-                return (
-                  <tr key={item.id}>
-                    {currentTab.columns.map((col) => {
-                      const val = item[col.key];
-                      if (col.key.toLowerCase().includes("image") && typeof val === "string" && val) {
-                        return (
-                          <td key={col.key}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img className="catalogue-thumb" src={val} alt="" />
-                          </td>
-                        );
-                      }
-                      return (
-                        <td key={col.key}>
-                          {val === null || val === undefined || val === ""
-                            ? "—"
-                            : typeof val === "boolean"
-                              ? val
-                                ? "Yes"
-                                : "No"
-                              : String(val).length > 80
-                                ? `${String(val).slice(0, 80)}…`
-                                : String(val)}
-                        </td>
-                      );
-                    })}
-                    <td>{String(item.displayOrder ?? 0)}</td>
-                    <td>
-                      <StatusBadge status={active ? "ACTIVE" : "INACTIVE"} />
-                    </td>
-                    {canManage && (
-                      <td>
-                        <div className="table-actions">
-                          <button type="button" disabled={busy} onClick={() => startEdit(item)}>
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-danger"
-                            disabled={busy}
-                            onClick={() => void removeItem(String(item.id))}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!filtered.length && <p>No CMS records found.</p>}
-        <ClientPagination
-          page={paged.page}
-          pageSize={paged.pageSize}
-          total={paged.total}
-          onPageChange={setPage}
+        <DataTable
+          key={currentTab.kind}
+          title={currentTab.label}
+          subtitle="Filter any column directly below, sort by clicking column headers, or search across all records."
+          columns={tableColumns}
+          rows={tableRows}
+          searchPlaceholder={`Search ${currentTab.label.toLowerCase()}…`}
+          emptyMessage={`No ${currentTab.label.toLowerCase()} match your filters.`}
         />
       </section>
     </>

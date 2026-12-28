@@ -2,6 +2,7 @@ import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
 import { listEnquiries } from "@/server/modules/cms/service";
 import { CmsEnquiriesManager } from "@/components/cms/cms-enquiries-manager";
+import { CmsSubnav } from "@/components/cms/cms-subnav";
 
 export default async function CmsEnquiriesPage({
   searchParams,
@@ -26,6 +27,7 @@ export default async function CmsEnquiriesPage({
       <p className="eyebrow">CONTENT MANAGEMENT SYSTEM</p>
       <h1>Website &amp; App Enquiries</h1>
       <p>Review custom test requests, resource enquiries, and contact submissions.</p>
+      <CmsSubnav activeHref="/admin/cms/enquiries" />
       <CmsEnquiriesManager
         items={result.items}
         pagination={result.pagination}

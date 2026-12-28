@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { PaginationNav } from "@/components/operations/pagination-nav";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import type { CmsEnquiryRecord } from "@/server/db/types";
 
 export function CmsEnquiriesManager({
@@ -31,7 +31,7 @@ export function CmsEnquiriesManager({
         body: JSON.stringify({ status, notes }),
       });
       if (!res.ok) throw new Error("Unable to update enquiry status.");
-      setMessage("Enquiry updated.");
+      setMessage("✓ Enquiry status updated.");
       router.refresh();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to update enquiry.");
@@ -40,79 +40,83 @@ export function CmsEnquiriesManager({
     }
   }
 
+  const columns: DataTableColumn[] = [
+    { key: "contact", label: "Contact" },
+    { key: "source", label: "Source", filter: "select" },
+    { key: "message", label: "Subject & Message" },
+    { key: "received", label: "Received" },
+    { key: "status", label: "Status", filter: "select", filterOptions: ["NEW", "IN_REVIEW", "RESOLVED"] },
+    ...(canManage ? [{ key: "actions", label: "Actions", filter: "none" as const }] : []),
+  ];
+
+  const rows: DataTableRow[] = items.map((item) => {
+    const sourceLabel = item.source.replaceAll("_", " ");
+    const receivedLabel = new Date(item.createdAt).toLocaleString("en-IN");
+    const cells = [
+      <span key="c">
+        <strong>{item.name}</strong>
+        <small>{item.email}</small>
+        {item.phone && <small>{item.phone}</small>}
+      </span>,
+      sourceLabel,
+      <span key="m">
+        {item.subject && <strong>{item.subject}</strong>}
+        <small>{item.message}</small>
+      </span>,
+      receivedLabel,
+      <StatusBadge key="s" status={item.status} />,
+      ...(canManage
+        ? [
+            <div key="a" className="table-actions">
+              <select
+                aria-label={`Status for ${item.name}`}
+                defaultValue={item.status}
+                disabled={busy}
+                onChange={(e) => void updateStatus(item.id, e.currentTarget.value, item.notes)}
+              >
+                <option value="NEW">NEW</option>
+                <option value="IN_REVIEW">IN_REVIEW</option>
+                <option value="RESOLVED">RESOLVED</option>
+              </select>
+            </div>,
+          ]
+        : []),
+    ];
+    const filterValues = [
+      `${item.name} ${item.email} ${item.phone ?? ""}`,
+      sourceLabel,
+      `${item.subject ?? ""} ${item.message}`,
+      receivedLabel,
+      item.status,
+      ...(canManage ? [""] : []),
+    ];
+    const sortValues = [
+      item.name,
+      sourceLabel,
+      item.subject ?? item.message,
+      new Date(item.createdAt).getTime(),
+      item.status,
+      ...(canManage ? [""] : []),
+    ];
+    return { id: item.id, cells, filterValues, sortValues };
+  });
+
   return (
     <section className="overview-panel management-panel">
-      <div className="table-toolbar">
-        <h2>Enquiries Inbox</h2>
-        <form className="actions">
-          <input
-            type="search"
-            name="search"
-            defaultValue={params.search ?? ""}
-            placeholder="Name, email, or message…"
-          />
-          <select name="status" defaultValue={params.status ?? ""}>
-            <option value="">All statuses</option>
-            <option value="NEW">New</option>
-            <option value="IN_REVIEW">In review</option>
-            <option value="RESOLVED">Resolved</option>
-          </select>
-          <button type="submit">Filter</button>
-        </form>
-      </div>
-      {message && <p role="status">{message}</p>}
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Contact</th>
-              <th>Source</th>
-              <th>Subject &amp; Message</th>
-              <th>Received</th>
-              <th>Status</th>
-              {canManage && <th>Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <strong>{item.name}</strong>
-                  <small>{item.email}</small>
-                  {item.phone && <small>{item.phone}</small>}
-                </td>
-                <td>{item.source.replaceAll("_", " ")}</td>
-                <td>
-                  {item.subject && <strong>{item.subject}</strong>}
-                  <small>{item.message}</small>
-                </td>
-                <td>{new Date(item.createdAt).toLocaleString("en-IN")}</td>
-                <td>
-                  <StatusBadge status={item.status} />
-                </td>
-                {canManage && (
-                  <td>
-                    <div className="table-actions">
-                      <select
-                        aria-label={`Status for ${item.name}`}
-                        defaultValue={item.status}
-                        disabled={busy}
-                        onChange={(e) => void updateStatus(item.id, e.currentTarget.value, item.notes)}
-                      >
-                        <option value="NEW">NEW</option>
-                        <option value="IN_REVIEW">IN_REVIEW</option>
-                        <option value="RESOLVED">RESOLVED</option>
-                      </select>
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!items.length && <p>No enquiries submitted yet.</p>}
-      <PaginationNav pathname="/admin/cms/enquiries" {...pagination} params={params} />
+      {message && (
+        <p className="cms-inline-success" role="status">
+          {message}
+        </p>
+      )}
+      <DataTable
+        title="Enquiries Inbox"
+        subtitle="Customer contact submissions and custom test quote requests from the public website."
+        columns={columns}
+        rows={rows}
+        searchPlaceholder="Search enquiries by name, email, phone, or message…"
+        emptyMessage="No enquiries match your filters."
+        serverPagination={{ pathname: "/admin/cms/enquiries", ...pagination, params }}
+      />
     </section>
   );
 }

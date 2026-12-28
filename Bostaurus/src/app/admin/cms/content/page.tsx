@@ -2,6 +2,7 @@ import { requirePageAccess } from "@/server/auth/http";
 import { getPrisma } from "@/server/db/prisma";
 import { listCmsItems } from "@/server/modules/cms/service";
 import { CmsCrudManager, type CmsTabConfig } from "@/components/cms/cms-crud-manager";
+import { CmsSubnav } from "@/components/cms/cms-subnav";
 
 export default async function CmsContentPage() {
   const actor = await requirePageAccess("CMS:VIEW");
@@ -90,6 +91,7 @@ export default async function CmsContentPage() {
       <p>
         Control homepage promotional carousels, mobile app banners, benefit cards, and process steps.
       </p>
+      <CmsSubnav activeHref="/admin/cms/content" />
       <CmsCrudManager tabs={tabs} canManage={canManage} />
     </div>
   );
