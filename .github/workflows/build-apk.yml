@@ -2,10 +2,10 @@
 name: Build Bostaurus APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   build:
@@ -21,13 +21,15 @@ jobs:
           channel: stable
 
       - name: Install Dependencies
+        working-directory: Bostaurus-Mobile
         run: flutter pub get
 
       - name: Build Release APK
+        working-directory: Bostaurus-Mobile
         run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Bostaurus-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: Bostaurus-Mobile/build/app/outputs/flutter-apk/app-release.apk
