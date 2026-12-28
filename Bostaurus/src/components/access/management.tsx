@@ -1,6 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -138,7 +139,8 @@ export function ZoneManagement({ items, pagination }: { items: ZoneDto[]; pagina
               <StatusBadge key="s" status={z.isActive ? "ACTIVE" : "INACTIVE"} />,
               <div key="a" className="table-actions">
                 <button type="button" disabled={busy} onClick={() => setSelected(z)}>
-                  Edit
+                  <Icon name="edit" className="btn-icon" />
+                  <span>Edit</span>
                 </button>
                 <button
                   type="button"
@@ -150,7 +152,8 @@ export function ZoneManagement({ items, pagination }: { items: ZoneDto[]; pagina
                     })
                   }
                 >
-                  {z.isActive ? "Deactivate" : "Activate"}
+                  <Icon name="power" className="btn-icon" />
+                  <span>{z.isActive ? "Deactivate" : "Activate"}</span>
                 </button>
               </div>,
             ],
@@ -298,7 +301,8 @@ export function StaffManagement({
                     ))}
                   </select>
                   <button type="submit" disabled={busy || user.id === actorId}>
-                    Update
+                    <Icon name="check" className="btn-icon" />
+                    <span>Update</span>
                   </button>
                 </form>,
                 user.roles.includes("SUPER_ADMIN") ? (
@@ -342,7 +346,8 @@ export function StaffManagement({
                 <StatusBadge key="s" status={user.isActive ? "ACTIVE" : "INACTIVE"} />,
                 <div key="a" className="table-actions">
                   <button type="button" disabled={busy} onClick={() => setSelected(user)}>
-                    Edit profile
+                    <Icon name="edit" className="btn-icon" />
+                    <span>Edit profile</span>
                   </button>
                   <button
                     type="button"
@@ -354,7 +359,8 @@ export function StaffManagement({
                       })
                     }
                   >
-                    {user.isActive ? "Deactivate" : "Activate"}
+                    <Icon name="power" className="btn-icon" />
+                    <span>{user.isActive ? "Deactivate" : "Activate"}</span>
                   </button>
                 </div>,
               ],

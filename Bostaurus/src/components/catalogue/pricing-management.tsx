@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { writeCatalogue } from "./requests";
 
 type Price = {
@@ -154,17 +155,20 @@ export function PricingManagement({
                 dateText,
                 <StatusBadge key="s" status={current ? "ACTIVE" : "NOT PRICED"} />,
                 <button key="h" type="button" onClick={() => setHistoryFor(item)}>
-                  View ({item.prices.length})
+                  <Icon name="eye" className="btn-icon" />
+                  <span>View ({item.prices.length})</span>
                 </button>,
                 ...(canManage
                   ? [
                       <button
                         key="a"
                         type="button"
+                        className="btn-primary"
                         disabled={busy}
                         onClick={() => setAddingFor(item)}
                       >
-                        Add effective price
+                        <Icon name="plus" className="btn-icon" />
+                        <span>Add effective price</span>
                       </button>,
                     ]
                   : []),

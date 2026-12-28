@@ -228,17 +228,67 @@ small {
   margin-top: 2px;
 }
 .nav-group + .nav-group {
-  margin-top: 13px;
+  margin-top: 6px;
+}
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sidebar-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.nav-group-toggle:hover {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 14%);
+  color: var(--surface);
+}
+.nav-group.is-open > .nav-group-toggle,
+.nav-group-toggle.has-active {
+  background: rgb(255 255 255 / 12%);
+  color: var(--surface);
 }
 .nav-label {
   display: block;
-  color: var(--sidebar-muted);
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 1.5px;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
   text-transform: uppercase;
-  padding: 0 15px;
-  margin-bottom: 6px;
+  padding: 0;
+  margin: 0;
+}
+.nav-group-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.nav-active-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.nav-group-chevron {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+.nav-group-items {
+  margin-top: 4px;
+  padding-left: 6px;
+  border-left: 1px solid rgb(255 255 255 / 16%);
+  margin-left: 12px;
 }
 .nav-link {
   display: flex;
@@ -286,6 +336,15 @@ small {
 .shell-collapsed .sidebar-note,
 .brand-compact .brand-wordmark {
   display: none;
+}
+.shell-collapsed .sidebar .nav-group-toggle {
+  justify-content: center;
+  padding: 8px 6px;
+}
+.shell-collapsed .sidebar .nav-group-items {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
 }
 .shell-collapsed .sidebar .nav-group + .nav-group {
   border-top: 1px solid rgb(255 255 255 / 18%);
@@ -2109,7 +2168,27 @@ address {
   min-height: 36px;
   padding: 4px 10px;
 }
+.btn-toggle-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 13px;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.btn-toggle-filters.is-active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--heading);
+}
 .btn-clear-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 38px;
   padding: 7px 14px;
   background: var(--surface);
@@ -2123,6 +2202,20 @@ address {
   color: var(--surface);
   border-color: var(--danger);
 }
+.btn-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+button,
+.btn-link,
+td .actions a,
+td a.action-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
 
 .data-table thead tr.dt-header-row th {
   background: #edf3f9;
@@ -2132,12 +2225,19 @@ address {
   padding: 13px 14px;
   border-bottom: 1px solid var(--border);
 }
-.dt-sort-btn {
-  display: inline-flex;
+.dt-header-cell {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+}
+.dt-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex: 1;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -2153,14 +2253,42 @@ address {
   background: transparent;
   color: var(--primary);
 }
-.dt-sort-indicator {
-  font-size: 12px;
-  opacity: 0.65;
+.dt-sort-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--surface);
+  line-height: 1.2;
+}
+.dt-filter-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--heading);
   flex-shrink: 0;
 }
-.dt-sort-btn.is-sorted .dt-sort-indicator {
-  opacity: 1;
+.dt-filter-icon-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--border);
   color: var(--primary);
+}
+.dt-filter-icon-btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--surface);
+}
+.dt-funnel-icon {
+  width: 16px;
+  height: 16px;
 }
 .dt-static-header {
   display: inline-block;

@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import Link from "next/link";
 import { GenerateReportButton } from "@/components/reports/report-actions";
 import { parseInput } from "@/server/api/validation";
@@ -127,13 +128,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                       report.zone.name,
                       <StatusBadge key="s" status={report.status} />,
                       <div key="a" className="actions">
-                        <Link href={`/admin/reports/${report.id}`}>Open</Link>
+                        <Link href={`/admin/reports/${report.id}`}>
+                          <Icon name="eye" className="btn-icon" />
+                          <span>Open</span>
+                        </Link>
                         {report.currentVersion && (
                           <a
                             href={`/api/v1/admin/reports/${report.id}/download?versionId=${encodeURIComponent(report.currentVersion.id)}`}
                             download
                           >
-                            Download PDF
+                            <Icon name="download" className="btn-icon" />
+                            <span>Download PDF</span>
                           </a>
                         )}
                       </div>,

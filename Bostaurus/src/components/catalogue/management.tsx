@@ -1,6 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { writeCatalogue } from "./requests";
@@ -215,7 +216,8 @@ export function ReferenceManagement({
                   cells.push(
                     <div key="a" className="table-actions">
                       <button type="button" disabled={busy} onClick={() => setSelected(item)}>
-                        Edit
+                        <Icon name="edit" className="btn-icon" />
+                        <span>Edit</span>
                       </button>
                       <button
                         type="button"
@@ -227,7 +229,8 @@ export function ReferenceManagement({
                           })
                         }
                       >
-                        {item.isActive ? "Deactivate" : "Activate"}
+                        <Icon name="power" className="btn-icon" />
+                        <span>{item.isActive ? "Deactivate" : "Activate"}</span>
                       </button>
                     </div>,
                   );

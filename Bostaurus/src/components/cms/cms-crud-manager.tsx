@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { CmsImageField, CMS_IMAGE_SPECS } from "./cms-image-field";
 
 export type CmsFieldDef = {
@@ -220,7 +221,8 @@ export function CmsCrudManager({
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            Edit
+            <Icon name="edit" className="btn-icon" />
+            <span>Edit</span>
           </button>
           {isConfirming ? (
             <>
@@ -230,10 +232,12 @@ export function CmsCrudManager({
                 disabled={busy}
                 onClick={() => void removeItem(String(item.id))}
               >
-                Confirm Delete
+                <Icon name="check" className="btn-icon" />
+                <span>Confirm Delete</span>
               </button>
               <button type="button" disabled={busy} onClick={() => setConfirmDeleteId(null)}>
-                Cancel
+                <Icon name="close" className="btn-icon" />
+                <span>Cancel</span>
               </button>
             </>
           ) : (
@@ -243,7 +247,8 @@ export function CmsCrudManager({
               disabled={busy}
               onClick={() => setConfirmDeleteId(String(item.id))}
             >
-              Delete
+              <Icon name="trash" className="btn-icon" />
+              <span>Delete</span>
             </button>
           )}
         </div>,

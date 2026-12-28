@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { writeCatalogue } from "./requests";
 
 type TestChoice = { id: string; code: string; name: string };
@@ -137,7 +138,8 @@ export function PackageManagement({
                         disabled={busy}
                         onClick={() => setActivePackage(item)}
                       >
-                        Manage tests &amp; price
+                        <Icon name="settings" className="btn-icon" />
+                        <span>Manage tests &amp; price</span>
                       </button>,
                     ]
                   : []),

@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import Link from "next/link";
 import { parseInput } from "@/server/api/validation";
 import { requirePageAccess } from "@/server/auth/http";
@@ -89,7 +90,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                 condText,
                 decText,
                 <Link key="a" className="action-pill" href={`/admin/lab-intake/${sample.id}`}>
-                  Open intake
+                  <Icon name="eye" className="btn-icon" />
+                  <span>Open intake</span>
                 </Link>,
               ],
               filterValues: [

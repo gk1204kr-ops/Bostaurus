@@ -189,8 +189,29 @@ const groups: { label: string; items: NavItem[] }[] = [
   },
 ];
 
+function isItemActive(pathname: string, href: string) {
+  return href === "/admin"
+    ? pathname === href
+    : pathname === href || pathname.startsWith(href + "/");
+}
+
 function Navigation({ actor, onNavigate }: { actor: AccessDto; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const group of groups) {
+      initial[group.label] = group.items.some((item) => isItemActive(pathname, item.href));
+    }
+    if (!Object.values(initial).some(Boolean)) {
+      initial["Overview"] = true;
+    }
+    return initial;
+  });
+
+  function toggleGroup(label: string) {
+    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }));
+  }
+
   return (
     <nav aria-label="Main navigation">
       {groups.map((group) => {
@@ -201,30 +222,43 @@ function Navigation({ actor, onNavigate }: { actor: AccessDto; onNavigate?: () =
             (!item.superOnly || actor.roles.includes("SUPER_ADMIN")),
         );
         if (!items.length) return null;
+        const hasActiveChild = items.some((item) => isItemActive(pathname, item.href));
+        const isOpen = Boolean(openGroups[group.label]);
         return (
-          <div className="nav-group" key={group.label}>
-            <span className="nav-label">{group.label}</span>
-            {items.map((item) => (
-              <Link
-                className="nav-link"
-                key={item.href}
-                href={item.href}
-                aria-current={
-                  (
-                    item.href === "/admin"
-                      ? pathname === item.href
-                      : pathname === item.href || pathname.startsWith(item.href + "/")
-                  )
-                    ? "page"
-                    : undefined
-                }
-                onClick={onNavigate}
-                title={item.label}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-              </Link>
-            ))}
+          <div className={`nav-group${isOpen ? " is-open" : ""}`} key={group.label}>
+            <button
+              type="button"
+              className={`nav-group-toggle${hasActiveChild ? " has-active" : ""}`}
+              aria-expanded={isOpen}
+              onClick={() => toggleGroup(group.label)}
+              title={group.label}
+            >
+              <span className="nav-label">{group.label}</span>
+              <span className="nav-group-meta">
+                {!isOpen && hasActiveChild && <span className="nav-active-dot" aria-hidden="true" />}
+                <Icon
+                  name={isOpen ? "down" : "chevron"}
+                  className="nav-group-chevron"
+                />
+              </span>
+            </button>
+            {isOpen && (
+              <div className="nav-group-items">
+                {items.map((item) => (
+                  <Link
+                    className="nav-link"
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isItemActive(pathname, item.href) ? "page" : undefined}
+                    onClick={onNavigate}
+                    title={item.label}
+                  >
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}

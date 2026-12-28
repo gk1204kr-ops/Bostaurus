@@ -1,6 +1,7 @@
 "use client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { Icon } from "@/components/ui/icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -139,7 +140,8 @@ export function ServiceAreaManagement({
                           )
                         }
                       >
-                        {area.isActive ? "Deactivate" : "Activate"}
+                        <Icon name="power" className="btn-icon" />
+                        <span>{area.isActive ? "Deactivate" : "Activate"}</span>
                       </button>
                       <button
                         type="button"
@@ -159,7 +161,8 @@ export function ServiceAreaManagement({
                           )
                         }
                       >
-                        Toggle courier
+                        <Icon name="toggle" className="btn-icon" />
+                        <span>Toggle courier</span>
                       </button>
                       <button
                         type="button"
@@ -179,7 +182,8 @@ export function ServiceAreaManagement({
                           )
                         }
                       >
-                        Toggle pickup
+                        <Icon name="toggle" className="btn-icon" />
+                        <span>Toggle pickup</span>
                       </button>
                     </div>,
                   ]

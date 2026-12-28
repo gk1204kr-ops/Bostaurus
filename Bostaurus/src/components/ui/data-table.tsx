@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { PaginationNav } from "@/components/operations/pagination-nav";
+import { Icon } from "@/components/ui/icon";
 
 export type DataTableColumn = {
   key: string;
@@ -52,10 +53,12 @@ export function DataTable({
 }) {
   const [globalSearch, setGlobalSearch] = useState("");
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
+  const [showFilters, setShowFilters] = useState(true);
   const [sortColIdx, setSortColIdx] = useState<number | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const filterRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({});
 
   const selectOptionsByCol = useMemo(() => {
     const map: Record<number, string[]> = {};
@@ -155,6 +158,15 @@ export function DataTable({
     setPage(1);
   }
 
+  function focusColumnFilter(colKey: string) {
+    if (!showFilters) {
+      setShowFilters(true);
+      setTimeout(() => filterRefs.current[colKey]?.focus(), 30);
+    } else {
+      filterRefs.current[colKey]?.focus();
+    }
+  }
+
   function clearAllFilters() {
     setGlobalSearch("");
     setColFilters({});
@@ -186,13 +198,19 @@ export function DataTable({
               placeholder={searchPlaceholder}
             />
           </label>
+          <button
+            type="button"
+            className={`btn-toggle-filters ${showFilters ? "is-active" : ""}`}
+            onClick={() => setShowFilters((v) => !v)}
+            title={showFilters ? "Hide column filters" : "Show column filters"}
+          >
+            <Icon name="filter" className="btn-icon" />
+            <span>{showFilters ? "Hide Filters" : "Filter Columns"}</span>
+          </button>
           {activeFilterCount > 0 && (
-            <button
-              type="button"
-              className="btn-clear-filters"
-              onClick={clearAllFilters}
-            >
-              Clear Filters ({activeFilterCount})
+            <button type="button" className="btn-clear-filters" onClick={clearAllFilters}>
+              <Icon name="close" className="btn-icon" />
+              <span>Clear Filters ({activeFilterCount})</span>
             </button>
           )}
           {toolbarExtra}
@@ -234,74 +252,99 @@ export function DataTable({
             <tr className="dt-header-row">
               {columns.map((col, idx) => {
                 const canSort = col.sortable ?? col.filter !== "none";
+                const canFilter = col.filter !== "none";
                 const activeSort = sortColIdx === idx;
+                const hasFilter = Boolean((colFilters[col.key] ?? "").trim());
                 return (
                   <th key={col.key} scope="col">
-                    {canSort ? (
-                      <button
-                        type="button"
-                        className={`dt-sort-btn ${activeSort ? "is-sorted" : ""}`}
-                        onClick={() => toggleSort(idx, col)}
-                        title={`Sort by ${col.label}`}
-                      >
-                        <span>{col.label}</span>
-                        <span className="dt-sort-indicator" aria-hidden="true">
-                          {activeSort ? (sortDir === "asc" ? "↑" : "↓") : "↕"}
-                        </span>
-                      </button>
-                    ) : (
-                      <span className="dt-static-header">{col.label}</span>
-                    )}
+                    <div className="dt-header-cell">
+                      {canSort ? (
+                        <button
+                          type="button"
+                          className={`dt-sort-btn ${activeSort ? "is-sorted" : ""}`}
+                          onClick={() => toggleSort(idx, col)}
+                          title={`Click to sort by ${col.label}${activeSort ? ` (${sortDir})` : ""}`}
+                        >
+                          <span>{col.label}</span>
+                          {activeSort && (
+                            <span className="dt-sort-badge">
+                              {sortDir === "asc" ? "A–Z" : "Z–A"}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        <span className="dt-static-header">{col.label}</span>
+                      )}
+                      {canFilter && (
+                        <button
+                          type="button"
+                          className={`dt-filter-icon-btn ${hasFilter ? "is-active" : ""}`}
+                          onClick={() => focusColumnFilter(col.key)}
+                          title={`Filter by ${col.label}`}
+                          aria-label={`Filter by ${col.label}`}
+                        >
+                          <Icon name="filter" className="dt-funnel-icon" />
+                        </button>
+                      )}
+                    </div>
                   </th>
                 );
               })}
             </tr>
-            <tr className="dt-filter-row">
-              {columns.map((col, idx) => {
-                if (col.filter === "none") {
-                  return <th key={`${col.key}-filter`} aria-label={`${col.label} filter`} />;
-                }
-                const val = colFilters[col.key] ?? "";
-                if (col.filter === "select") {
-                  const opts = selectOptionsByCol[idx] ?? [];
+            {showFilters && (
+              <tr className="dt-filter-row">
+                {columns.map((col, idx) => {
+                  if (col.filter === "none") {
+                    return <th key={`${col.key}-filter`} aria-label={`${col.label} filter`} />;
+                  }
+                  const val = colFilters[col.key] ?? "";
+                  if (col.filter === "select") {
+                    const opts = selectOptionsByCol[idx] ?? [];
+                    return (
+                      <th key={`${col.key}-filter`}>
+                        <select
+                          ref={(el) => {
+                            filterRefs.current[col.key] = el;
+                          }}
+                          className="dt-col-filter"
+                          aria-label={`Filter by ${col.label}`}
+                          value={val}
+                          onChange={(e) => {
+                            setColFilters((prev) => ({ ...prev, [col.key]: e.target.value }));
+                            setPage(1);
+                          }}
+                        >
+                          <option value="">All</option>
+                          {opts.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </th>
+                    );
+                  }
                   return (
                     <th key={`${col.key}-filter`}>
-                      <select
+                      <input
+                        ref={(el) => {
+                          filterRefs.current[col.key] = el;
+                        }}
+                        type="search"
                         className="dt-col-filter"
-                        aria-label={`Filter by ${col.label}`}
+                        aria-label={`Filter ${col.label}`}
                         value={val}
                         onChange={(e) => {
                           setColFilters((prev) => ({ ...prev, [col.key]: e.target.value }));
                           setPage(1);
                         }}
-                      >
-                        <option value="">All</option>
-                        {opts.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder={col.filterPlaceholder ?? `Filter ${col.label.toLowerCase()}…`}
+                      />
                     </th>
                   );
-                }
-                return (
-                  <th key={`${col.key}-filter`}>
-                    <input
-                      type="search"
-                      className="dt-col-filter"
-                      aria-label={`Filter ${col.label}`}
-                      value={val}
-                      onChange={(e) => {
-                        setColFilters((prev) => ({ ...prev, [col.key]: e.target.value }));
-                        setPage(1);
-                      }}
-                      placeholder={col.filterPlaceholder ?? `Filter ${col.label.toLowerCase()}…`}
-                    />
-                  </th>
-                );
-              })}
-            </tr>
+                })}
+              </tr>
+            )}
           </thead>
           <tbody>
             {pagedRows.length > 0 ? (
@@ -318,7 +361,8 @@ export function DataTable({
                   {emptyMessage}{" "}
                   {activeFilterCount > 0 && (
                     <button type="button" className="dt-inline-reset" onClick={clearAllFilters}>
-                      Reset filters
+                      <Icon name="close" className="btn-icon" />
+                      <span>Reset filters</span>
                     </button>
                   )}
                 </td>
