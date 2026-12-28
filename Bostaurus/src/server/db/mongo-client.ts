@@ -457,7 +457,7 @@ class MongoQueryEngine {
       }
     }
 
-    for (const [relKey, relRaw] of relationRequests) {
+    const runRelation = async ([relKey, relRaw]: [string, any]) => {
       const rel = meta.relations[relKey];
       const relArgs = isPlainObject(relRaw) ? relRaw : {};
       const targetMeta = this.meta(rel.targetModel);
@@ -474,7 +474,7 @@ class MongoQueryEngine {
         ];
         if (!fkValues.length) {
           for (const d of docs) d[relKey] = null;
-          continue;
+          return;
         }
         const targetMongoKey = fieldToMongo(targetMeta, rel.targetKey);
         const rawTargets = await targetColl
@@ -483,8 +483,15 @@ class MongoQueryEngine {
         let hydratedTargets = rawTargets
           .map((t) => hydrateDoc(targetMeta, t)!)
           .filter(Boolean);
-        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, relArgs);
+        const addedKey = Boolean(relArgs.select && !relArgs.select[rel.targetKey]);
+        const childArgs = addedKey
+          ? { ...relArgs, select: { ...relArgs.select, [rel.targetKey]: true } }
+          : relArgs;
+        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, childArgs);
         const map = new Map(hydratedTargets.map((t) => [t[rel.targetKey], t]));
+        if (addedKey) {
+          for (const t of hydratedTargets) delete t[rel.targetKey];
+        }
         for (const d of docs) {
           const fk = d[rel.foreignKey];
           d[relKey] = fk !== null && fk !== undefined ? (map.get(fk) ?? null) : null;
@@ -495,7 +502,7 @@ class MongoQueryEngine {
         ];
         if (!localValues.length) {
           for (const d of docs) d[relKey] = null;
-          continue;
+          return;
         }
         const targetMongoFk = fieldToMongo(targetMeta, rel.foreignKey);
         const extraFilter = relArgs.where
@@ -508,8 +515,15 @@ class MongoQueryEngine {
         let hydratedTargets = rawTargets
           .map((t) => hydrateDoc(targetMeta, t)!)
           .filter(Boolean);
-        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, relArgs);
+        const addedKey = Boolean(relArgs.select && !relArgs.select[rel.foreignKey]);
+        const childArgs = addedKey
+          ? { ...relArgs, select: { ...relArgs.select, [rel.foreignKey]: true } }
+          : relArgs;
+        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, childArgs);
         const map = new Map(hydratedTargets.map((t) => [t[rel.foreignKey], t]));
+        if (addedKey) {
+          for (const t of hydratedTargets) delete t[rel.foreignKey];
+        }
         for (const d of docs) {
           d[relKey] = map.get(d[rel.localKey]) ?? null;
         }
@@ -519,7 +533,7 @@ class MongoQueryEngine {
         ];
         if (!localValues.length) {
           for (const d of docs) d[relKey] = [];
-          continue;
+          return;
         }
         const targetMongoFk = fieldToMongo(targetMeta, rel.foreignKey);
         const extraFilter = relArgs.where
@@ -535,13 +549,20 @@ class MongoQueryEngine {
         let hydratedTargets = rawTargets
           .map((t) => hydrateDoc(targetMeta, t)!)
           .filter(Boolean);
-        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, relArgs);
+        const addedKey = Boolean(relArgs.select && !relArgs.select[rel.foreignKey]);
+        const childArgs = addedKey
+          ? { ...relArgs, select: { ...relArgs.select, [rel.foreignKey]: true } }
+          : relArgs;
+        hydratedTargets = await this.hydrateRelations(rel.targetModel, hydratedTargets, childArgs);
         const grouped = new Map<unknown, Record<string, any>[]>();
         for (const t of hydratedTargets) {
           const k = t[rel.foreignKey];
           const list = grouped.get(k);
           if (list) list.push(t);
           else grouped.set(k, [t]);
+        }
+        if (addedKey) {
+          for (const t of hydratedTargets) delete t[rel.foreignKey];
         }
         for (const d of docs) {
           let list = grouped.get(d[rel.localKey]) ?? [];
@@ -550,38 +571,52 @@ class MongoQueryEngine {
           d[relKey] = list;
         }
       }
-    }
+    };
+
+    const runCountSelect = async ([relKey, countArg]: [string, any]) => {
+      const rel = meta.relations[relKey];
+      if (!rel || rel.kind !== "hasMany") return;
+      const targetMeta = this.meta(rel.targetModel);
+      const db = await this.db();
+      const targetColl = db.collection(targetMeta.collection);
+      const targetMongoFk = fieldToMongo(targetMeta, rel.foreignKey);
+      const localValues = docs.map((d) => d[rel.localKey]);
+      const extraWhere =
+        isPlainObject(countArg) && countArg.where
+          ? await this.resolveFilter(rel.targetModel, countArg.where)
+          : {};
+      const matchStage = Object.keys(extraWhere).length
+        ? { $and: [{ [targetMongoFk]: { $in: localValues } }, extraWhere] }
+        : { [targetMongoFk]: { $in: localValues } };
+      const counts = await targetColl
+        .aggregate<{ _id: unknown; n: number }>(
+          [{ $match: matchStage }, { $group: { _id: `$${targetMongoFk}`, n: { $sum: 1 } } }],
+          this.opts(),
+        )
+        .toArray();
+      const countMap = new Map(counts.map((c) => [c._id, c.n]));
+      for (const d of docs) {
+        d._count[relKey] = countMap.get(d[rel.localKey]) ?? 0;
+      }
+    };
 
     if (countSelectSpec) {
       for (const d of docs) {
         d._count = {};
       }
-      for (const [relKey, countArg] of Object.entries(countSelectSpec)) {
-        const rel = meta.relations[relKey];
-        if (!rel || rel.kind !== "hasMany") continue;
-        const targetMeta = this.meta(rel.targetModel);
-        const db = await this.db();
-        const targetColl = db.collection(targetMeta.collection);
-        const targetMongoFk = fieldToMongo(targetMeta, rel.foreignKey);
-        const localValues = docs.map((d) => d[rel.localKey]);
-        const extraWhere =
-          isPlainObject(countArg) && countArg.where
-            ? await this.resolveFilter(rel.targetModel, countArg.where)
-            : {};
-        const matchStage = Object.keys(extraWhere).length
-          ? { $and: [{ [targetMongoFk]: { $in: localValues } }, extraWhere] }
-          : { [targetMongoFk]: { $in: localValues } };
-        const counts = await targetColl
-          .aggregate<{ _id: unknown; n: number }>(
-            [{ $match: matchStage }, { $group: { _id: `$${targetMongoFk}`, n: { $sum: 1 } } }],
-            this.opts(),
-          )
-          .toArray();
-        const countMap = new Map(counts.map((c) => [c._id, c.n]));
-        for (const d of docs) {
-          d._count[relKey] = countMap.get(d[rel.localKey]) ?? 0;
-        }
+    }
+
+    if (this.session) {
+      for (const entry of relationRequests) await runRelation(entry);
+      if (countSelectSpec) {
+        for (const entry of Object.entries(countSelectSpec)) await runCountSelect(entry);
       }
+    } else {
+      const tasks: Promise<void>[] = relationRequests.map(runRelation);
+      if (countSelectSpec) {
+        for (const entry of Object.entries(countSelectSpec)) tasks.push(runCountSelect(entry));
+      }
+      await Promise.all(tasks);
     }
 
     if (selectSpec) {

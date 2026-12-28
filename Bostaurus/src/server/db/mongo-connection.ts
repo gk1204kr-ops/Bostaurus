@@ -98,7 +98,9 @@ export async function getMongoContext(): Promise<{
     s.db = db;
     s.dbName = dbName;
     s.supportsTransactions = supportsTransactions;
-    s.indexesEnsured = ensureIndexes(db);
+    if (process.env.MONGODB_ENSURE_INDEXES === "true") {
+      s.indexesEnsured = ensureIndexes(db);
+    }
   }
   if (s.indexesEnsured) {
     await s.indexesEnsured;

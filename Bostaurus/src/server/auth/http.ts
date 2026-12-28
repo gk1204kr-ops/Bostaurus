@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
@@ -20,8 +21,12 @@ export function assertSameOrigin(request: Request) {
   )
     throw new AppError("FORBIDDEN");
 }
+const resolveCurrentAccess = cache(async (token: string | undefined) =>
+  authenticateToken(getPrisma(), token),
+);
 export async function currentAccess() {
-  return authenticateToken(getPrisma(), (await cookies()).get(sessionCookie)?.value);
+  const token = (await cookies()).get(sessionCookie)?.value;
+  return resolveCurrentAccess(token);
 }
 export async function requirePageAccess(permission: PermissionCode) {
   const actor = await currentAccess();

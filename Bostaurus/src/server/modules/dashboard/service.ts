@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient } from "@/server/db/types";
+import type { AccessDto } from "@/contracts/access";
 import { loadAccess } from "@/server/auth/access";
 import { authorize } from "@/server/authorization/policy";
 import { AppError } from "@/server/api/errors";
@@ -47,8 +48,13 @@ const count = (rows: Distribution[], key: string) =>
   rows.find((row) => row.key === key)?.value ?? 0;
 
 /** Read-only dashboard composition. Every domain uses the existing authorization policy. */
-export async function getAdminDashboard(db: PrismaClient, staffId: string, days: 7 | 30 | 90 = 7) {
-  const actor = await loadAccess(db, staffId);
+export async function getAdminDashboard(
+  db: PrismaClient,
+  staffId: string,
+  days: 7 | 30 | 90 = 7,
+  preloadedAccess?: AccessDto,
+) {
+  const actor = preloadedAccess ?? (await loadAccess(db, staffId));
   authorize(actor, "DASHBOARD:VIEW");
   const access = actor!;
   const can = (permission: string) => {
@@ -242,6 +248,16 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     recentSamples,
     zones,
     awaitingLogistics,
+    sampleTasks,
+    labTasks,
+    reportTasks,
+    shipmentTasks,
+    bookingActivity,
+    shipmentActivity,
+    sampleActivity,
+    labActivity,
+    reportActivity,
+    paymentActivity,
   ] = await Promise.all([
     allowed.bookings
       ? db.user.count({
@@ -347,20 +363,6 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
           where: { ...bookingScope, status: "CONFIRMED", shipment: { is: null } },
         })
       : 0,
-  ]);
-
-  const [
-    sampleTasks,
-    labTasks,
-    reportTasks,
-    shipmentTasks,
-    bookingActivity,
-    shipmentActivity,
-    sampleActivity,
-    labActivity,
-    reportActivity,
-    paymentActivity,
-  ] = await Promise.all([
     allowed.samples
       ? db.sample.findMany({
           where: { ...sampleScope, status: { in: ["EXPECTED", "RECEIVED"] } },
@@ -561,8 +563,11 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...sampleTasks.map((row) => ({
       id: row.id,
       title: row.status === "EXPECTED" ? "Receive sample" : "Verify sample",
-      reference: row.booking.customer.customerProfile?.fullName ?? row.booking.customer.name,
-      bookingNumber: row.booking.bookingNumber,
+      reference:
+        row.booking?.customer?.customerProfile?.fullName ??
+        row.booking?.customer?.name ??
+        row.sampleIdentifier,
+      bookingNumber: row.booking?.bookingNumber ?? row.sampleIdentifier,
       createdAt: row.createdAt,
       priority: priority(row.createdAt),
       href: `/admin/lab-intake/${row.id}`,
@@ -578,8 +583,8 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
             SUBMITTED_FOR_REVIEW: "Review test results",
           } as Record<string, string>
         )[row.status] ?? label(row.status),
-      reference: row.bookingItem.testNameSnapshot,
-      bookingNumber: row.bookingItem.booking.bookingNumber,
+      reference: row.bookingItem?.testNameSnapshot ?? "Lab test",
+      bookingNumber: row.bookingItem?.booking?.bookingNumber ?? "—",
       createdAt: row.createdAt,
       priority: priority(row.createdAt),
       href: `/admin/laboratory/${row.id}`,
@@ -593,7 +598,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
             ? "Generate report"
             : "Verify report",
       reference: row.reportNumber,
-      bookingNumber: row.booking.bookingNumber,
+      bookingNumber: row.booking?.bookingNumber ?? row.reportNumber,
       createdAt: row.createdAt,
       priority: priority(row.createdAt),
       href: `/admin/reports/${row.id}`,
@@ -606,8 +611,11 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
           : row.status === "DELIVERED"
             ? "Confirm shipment receipt"
             : "Schedule pickup",
-      reference: row.booking.customer.customerProfile?.fullName ?? row.booking.customer.name,
-      bookingNumber: row.booking.bookingNumber,
+      reference:
+        row.booking?.customer?.customerProfile?.fullName ??
+        row.booking?.customer?.name ??
+        "Customer",
+      bookingNumber: row.booking?.bookingNumber ?? "—",
       createdAt: row.createdAt,
       priority: priority(row.createdAt, row.status === "EXCEPTION"),
       href: `/admin/shipments/${row.id}`,
@@ -632,7 +640,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...shipmentActivity.map((row): Activity => ({
       id: row.id,
       title: `Shipment ${label(row.toStatus).toLowerCase()}`,
-      reference: row.shipment.booking.bookingNumber,
+      reference: row.shipment?.booking?.bookingNumber ?? "—",
       at: row.createdAt,
       href: `/admin/shipments/${row.shipmentId}`,
       icon: "shipments",
@@ -640,7 +648,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...sampleActivity.map((row): Activity => ({
       id: row.id,
       title: `Sample ${label(row.toStatus).toLowerCase()}`,
-      reference: row.sample.sampleIdentifier,
+      reference: row.sample?.sampleIdentifier ?? "—",
       at: row.createdAt,
       href: `/admin/lab-intake/${row.sampleId}`,
       icon: "samples",
@@ -648,7 +656,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...labActivity.map((row): Activity => ({
       id: row.id,
       title: `Lab test ${label(row.toStatus).toLowerCase()}`,
-      reference: row.labTest.sample.sampleIdentifier,
+      reference: row.labTest?.sample?.sampleIdentifier ?? "—",
       at: row.createdAt,
       href: `/admin/laboratory/${row.labTestId}`,
       icon: "laboratory",
@@ -656,7 +664,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...reportActivity.map((row): Activity => ({
       id: row.id,
       title: `Report ${label(row.toStatus).toLowerCase()}`,
-      reference: row.report.reportNumber,
+      reference: row.report?.reportNumber ?? "—",
       at: row.createdAt,
       href: `/admin/reports/${row.reportId}`,
       icon: "reports",
@@ -664,7 +672,7 @@ export async function getAdminDashboard(db: PrismaClient, staffId: string, days:
     ...paymentActivity.map((row): Activity => ({
       id: row.id,
       title: "Payment received",
-      reference: row.booking.bookingNumber,
+      reference: row.booking?.bookingNumber ?? "—",
       at: row.verifiedAt!,
       href: `/admin/payments/${row.id}`,
       icon: "payments",

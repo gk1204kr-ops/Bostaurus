@@ -1,4 +1,5 @@
 import "dotenv/config";
+process.env.MONGODB_ENSURE_INDEXES = "true";
 import { createMongoDbClient } from "../src/server/db/mongo-client";
 import type { PrismaClient } from "../src/server/db/types";
 import { permissions, staffRoles } from "../src/contracts/access";

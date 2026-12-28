@@ -45,6 +45,8 @@ function age(date: Date, now: Date) {
         : `${Math.floor(minutes / 1440)}d ago`;
 }
 
+export const maxDuration = 30;
+
 export default async function Dashboard({
   searchParams,
 }: {
@@ -53,7 +55,7 @@ export default async function Dashboard({
   const actor = await requirePageAccess("DASHBOARD:VIEW");
   const params = await searchParams;
   const days = params.days === "30" ? 30 : params.days === "90" ? 90 : 7;
-  const data = await getAdminDashboard(getPrisma(), actor.id, days);
+  const data = await getAdminDashboard(getPrisma(), actor.id, days, actor);
   const { allowed } = data;
   const actions: { label: string; href: string; icon: IconName; show: boolean }[] = [
     { label: "View Bookings", href: "/admin/bookings", icon: "bookings", show: allowed.bookings },
