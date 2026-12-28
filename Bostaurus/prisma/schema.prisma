@@ -1,0 +1,987 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                      String                 @id @default(cuid())
+  loginId                 String?                @unique
+  email                   String?                @unique
+  emailVerifiedAt         DateTime?
+  phone                   String?                @unique
+  name                    String
+  passwordHash            String?
+  isStaff                 Boolean                @default(false)
+  accountType             AccountType            @default(STAFF)
+  isActive                Boolean                @default(true)
+  failedAttempts          Int                    @default(0)
+  lockedUntil             DateTime?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  roles                   UserRole[]
+  zones                   UserZone[]
+  sessions                AuthSession[]
+  audits                  AuditLog[]
+  customerProfile         CustomerProfile?
+  addresses               Address[]
+  customerSessions        CustomerSession[]
+  accountTokens           CustomerAccountToken[]
+  bookings                Booking[]
+  payments                Payment[]              @relation("PaymentCustomer")
+  shipmentEvents          ShipmentEvent[]        @relation("ShipmentEventActor")
+  sampleEvents            SampleEvent[]          @relation("SampleEventActor")
+  labTestEvents           LabTestEvent[]         @relation("LabTestEventActor")
+  reportVersionsCreated   ReportVersion[]        @relation("ReportVersionCreator")
+  reportVersionsVerified  ReportVersion[]        @relation("ReportVersionVerifier")
+  reportVersionsPublished ReportVersion[]        @relation("ReportVersionPublisher")
+  reportEvents            ReportEvent[]          @relation("ReportEventActor")
+  notifications           Notification[]
+  deviceRegistrations     DeviceRegistration[]
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  isSystem    Boolean          @default(true)
+  isActive    Boolean          @default(true)
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id    String           @id @default(cuid())
+  code  String           @unique
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model Zone {
+  id           String            @id @default(cuid())
+  code         String            @unique
+  name         String
+  description  String?
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  users        UserZone[]
+  serviceAreas ZoneServiceArea[]
+  bookings     Booking[]
+
+  @@index([isActive, name])
+}
+
+enum AccountType {
+  STAFF
+  CUSTOMER
+}
+
+model CustomerProfile {
+  userId    String   @id
+  fullName  String
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Address {
+  id            String   @id @default(cuid())
+  userId        String
+  label         String?
+  recipientName String
+  phone         String?
+  addressLine1  String
+  addressLine2  String?
+  city          String
+  state         String
+  postalCode    String
+  country       String   @default("IN")
+  landmark      String?
+  isDefault     Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive, createdAt])
+  @@index([postalCode, isActive])
+}
+
+model CustomerOtpChallenge {
+  id              String    @id @default(cuid())
+  normalizedPhone String
+  verifierHash    String
+  nonce           String
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  attemptCount    Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  @@index([normalizedPhone, createdAt])
+  @@index([expiresAt])
+}
+
+model CustomerSession {
+  id               String    @id @default(cuid())
+  userId           String
+  accessTokenHash  String    @unique
+  refreshTokenHash String    @unique
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime
+  createdAt        DateTime  @default(now())
+  revokedAt        DateTime?
+  rotatedAt        DateTime?
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([accessExpiresAt])
+  @@index([refreshExpiresAt])
+}
+
+enum CustomerAccountTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model CustomerAccountToken {
+  id        String                      @id @default(cuid())
+  userId    String
+  tokenHash String                      @unique
+  purpose   CustomerAccountTokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime                    @default(now())
+  user      User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, usedAt])
+  @@index([expiresAt])
+}
+
+model ZoneServiceArea {
+  id                               String   @id @default(cuid())
+  zoneId                           String
+  postalCode                       String
+  isActive                         Boolean  @default(true)
+  customerArrangedCourierAvailable Boolean  @default(true)
+  bostaurusPickupAvailable         Boolean  @default(false)
+  createdAt                        DateTime @default(now())
+  updatedAt                        DateTime @updatedAt
+  zone                             Zone     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+
+  @@unique([zoneId, postalCode])
+  @@unique([postalCode])
+  @@index([postalCode, isActive])
+}
+
+model UserZone {
+  userId    String
+  zoneId    String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zone      Zone     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+
+  @@id([userId, zoneId])
+  @@index([zoneId])
+}
+
+model AuthSession {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?
+  action       String
+  resourceType String
+  resourceId   String?
+  zoneId       String?
+  requestId    String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  actor        User?    @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt, id])
+  @@index([actorUserId, createdAt])
+  @@index([resourceType, resourceId])
+}
+
+enum TestVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum ParameterResultType {
+  NUMERIC
+  TEXT
+  BOOLEAN
+  QUALITATIVE
+}
+
+model TestCategory {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tests        Test[]
+
+  @@index([isActive, displayOrder, name])
+}
+
+model SampleType {
+  id           String        @id @default(cuid())
+  code         String        @unique
+  name         String
+  description  String?
+  defaultUnit  String?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  testVersions TestVersion[]
+
+  @@index([isActive, name])
+}
+
+model Test {
+  id            String            @id @default(cuid())
+  code          String            @unique
+  name          String
+  imageUrl      String?
+  imagePublicId String?
+  categoryId    String
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  category      TestCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  versions      TestVersion[]
+  prices        TestPrice[]
+  packageItems  TestPackageItem[]
+  bookingItems  BookingItem[]
+  labTests      LabTest[]
+
+  @@index([categoryId, isActive, name])
+}
+
+model TestVersion {
+  id                   String            @id @default(cuid())
+  testId               String
+  versionNumber        Int
+  description          String?
+  sampleTypeId         String
+  sampleQuantity       Decimal?          @db.Decimal(12, 3)
+  sampleQuantityUnit   String?
+  sampleInstructions   String?
+  customerInstructions String?
+  turnaroundHours      Int?
+  methodReference      String?
+  status               TestVersionStatus @default(DRAFT)
+  createdAt            DateTime          @default(now())
+  publishedAt          DateTime?
+  test                 Test              @relation(fields: [testId], references: [id], onDelete: Restrict)
+  sampleType           SampleType        @relation(fields: [sampleTypeId], references: [id], onDelete: Restrict)
+  parameters           TestParameter[]
+  bookingItems         BookingItem[]
+  labTests             LabTest[]
+
+  @@unique([testId, versionNumber])
+  @@index([testId, status, versionNumber])
+  @@index([sampleTypeId])
+}
+
+model ParameterDefinition {
+  id                String              @id @default(cuid())
+  code              String              @unique
+  name              String
+  description       String?
+  defaultUnit       String?
+  resultType        ParameterResultType
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  testParameters    TestParameter[]
+  labTestParameters LabTestParameter[]
+
+  @@index([isActive, name])
+}
+
+model TestParameter {
+  testVersionId         String
+  parameterDefinitionId String
+  displayOrder          Int                 @default(0)
+  unit                  String?
+  isRequired            Boolean             @default(true)
+  decimalPrecision      Int?
+  referenceMin          Decimal?            @db.Decimal(14, 4)
+  referenceMax          Decimal?            @db.Decimal(14, 4)
+  referenceText         String?
+  testVersion           TestVersion         @relation(fields: [testVersionId], references: [id], onDelete: Cascade)
+  parameterDefinition   ParameterDefinition @relation(fields: [parameterDefinitionId], references: [id], onDelete: Restrict)
+
+  @@id([testVersionId, parameterDefinitionId])
+  @@index([parameterDefinitionId])
+  @@index([testVersionId, displayOrder])
+}
+
+model TestPrice {
+  id            String    @id @default(cuid())
+  testId        String
+  amount        Decimal   @db.Decimal(12, 2)
+  currency      String    @default("INR")
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  test          Test      @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@index([testId, isActive, effectiveFrom])
+}
+
+model TestPackage {
+  id           String             @id @default(cuid())
+  code         String             @unique
+  name         String
+  description  String?
+  displayOrder Int                @default(0)
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  items        TestPackageItem[]
+  prices       TestPackagePrice[]
+  bookingItems BookingItem[]
+
+  @@index([isActive, displayOrder, name])
+}
+
+model TestPackageItem {
+  packageId    String
+  testId       String
+  displayOrder Int         @default(0)
+  package      TestPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  test         Test        @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@id([packageId, testId])
+  @@index([testId])
+  @@index([packageId, displayOrder])
+}
+
+model TestPackagePrice {
+  id            String      @id @default(cuid())
+  packageId     String
+  amount        Decimal     @db.Decimal(12, 2)
+  currency      String      @default("INR")
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  package       TestPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+
+  @@index([packageId, isActive, effectiveFrom])
+}
+
+enum BookingStatus {
+  DRAFT
+  AWAITING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+model Booking {
+  id                 String        @id @default(cuid())
+  bookingNumber      String        @unique
+  customerUserId     String
+  serviceZoneId      String
+  sourceAddressId    String
+  addressSnapshot    Json
+  status             BookingStatus @default(AWAITING_PAYMENT)
+  subtotal           Decimal       @db.Decimal(12, 2)
+  discountAmount     Decimal       @default(0) @db.Decimal(12, 2)
+  total              Decimal       @db.Decimal(12, 2)
+  currency           String        @default("INR")
+  idempotencyKey     String
+  requestFingerprint String
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  confirmedAt        DateTime?
+  cancelledAt        DateTime?
+  customer           User          @relation(fields: [customerUserId], references: [id], onDelete: Restrict)
+  serviceZone        Zone          @relation(fields: [serviceZoneId], references: [id], onDelete: Restrict)
+  items              BookingItem[]
+  payments           Payment[]
+  shipment           Shipment?
+  samples            Sample[]
+  reports            Report[]
+
+  @@unique([customerUserId, idempotencyKey])
+  @@index([customerUserId, createdAt])
+  @@index([serviceZoneId, createdAt])
+  @@index([status, createdAt])
+}
+
+model BookingItem {
+  id                         String       @id @default(cuid())
+  bookingId                  String
+  testId                     String
+  testVersionId              String
+  sourcePackageId            String?
+  testCodeSnapshot           String
+  testNameSnapshot           String
+  sourcePackageCodeSnapshot  String?
+  sourcePackageNameSnapshot  String?
+  sourcePackagePriceSnapshot Decimal?     @db.Decimal(12, 2)
+  definitionSnapshot         Json
+  unitPrice                  Decimal      @db.Decimal(12, 2)
+  currency                   String
+  displayOrder               Int
+  createdAt                  DateTime     @default(now())
+  booking                    Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  test                       Test         @relation(fields: [testId], references: [id], onDelete: Restrict)
+  testVersion                TestVersion  @relation(fields: [testVersionId], references: [id], onDelete: Restrict)
+  sourcePackage              TestPackage? @relation(fields: [sourcePackageId], references: [id], onDelete: Restrict)
+  sample                     Sample?
+  labTests                   LabTest[]
+
+  @@index([bookingId, displayOrder])
+  @@index([testId])
+  @@index([testVersionId])
+  @@index([sourcePackageId])
+}
+
+enum ShipmentFlow {
+  CUSTOMER_COURIER
+  BOSTAURUS_PICKUP
+}
+
+enum ShipmentStatus {
+  PICKUP_REQUESTED
+  PICKUP_SCHEDULED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  RECEIVED
+  CANCELLED
+  EXCEPTION
+}
+
+enum SampleStatus {
+  EXPECTED
+  RECEIVED
+  ACCEPTED
+  REJECTED
+}
+
+enum SampleCondition {
+  ACCEPTABLE
+  DAMAGED
+  INSUFFICIENT
+  CONTAMINATED
+  OTHER
+}
+
+model Shipment {
+  id                String          @id @default(cuid())
+  bookingId         String          @unique
+  flow              ShipmentFlow
+  status            ShipmentStatus
+  courierProvider   String?
+  trackingNumber    String?         @unique
+  pickupReference   String?         @unique
+  scheduledPickupAt DateTime?
+  pickedUpAt        DateTime?
+  dispatchedAt      DateTime?
+  deliveredAt       DateTime?
+  receivedAt        DateTime?
+  remarks           String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  booking           Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  events            ShipmentEvent[]
+
+  @@index([status, createdAt])
+  @@index([flow, status, createdAt])
+}
+
+model ShipmentEvent {
+  id          String          @id @default(cuid())
+  shipmentId  String
+  actorUserId String
+  eventType   String
+  fromStatus  ShipmentStatus?
+  toStatus    ShipmentStatus
+  notes       String?
+  createdAt   DateTime        @default(now())
+  shipment    Shipment        @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  actor       User            @relation("ShipmentEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([shipmentId, createdAt, id])
+  @@index([actorUserId, createdAt])
+}
+
+model Sample {
+  id                     String                 @id @default(cuid())
+  bookingId              String
+  bookingItemId          String                 @unique
+  sampleIdentifier       String                 @unique
+  sampleTypeCode         String
+  sampleTypeName         String
+  specimenContainer      String?
+  requiredQuantity       Decimal?               @db.Decimal(12, 3)
+  quantityUnit           String?
+  collectionRequirements String?
+  collectedAt            DateTime?
+  receivedAt             DateTime?
+  receivedQuantity       Decimal?               @db.Decimal(12, 3)
+  condition              SampleCondition?
+  rejectionReason        String?
+  accessionNumber        String?                @unique
+  barcode                String?                @unique
+  status                 SampleStatus           @default(EXPECTED)
+  notes                  String?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  booking                Booking                @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  bookingItem            BookingItem            @relation(fields: [bookingItemId], references: [id], onDelete: Restrict)
+  events                 SampleEvent[]
+  labTests               LabTest[]
+  labTestContexts        LabTestSampleContext[]
+  report                 Report?
+
+  @@index([bookingId, status])
+  @@index([status, createdAt])
+}
+
+model SampleEvent {
+  id          String        @id @default(cuid())
+  sampleId    String
+  actorUserId String
+  eventType   String
+  fromStatus  SampleStatus?
+  toStatus    SampleStatus
+  notes       String?
+  createdAt   DateTime      @default(now())
+  sample      Sample        @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  actor       User          @relation("SampleEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([sampleId, createdAt, id])
+  @@index([actorUserId, createdAt])
+}
+
+enum LabTestStatus {
+  QUEUED
+  IN_PROGRESS
+  RESULTS_ENTERED
+  SUBMITTED_FOR_REVIEW
+  COMPLETED
+  CANCELLED
+}
+
+enum NumericQualifier {
+  LESS_THAN
+  GREATER_THAN
+}
+
+model LabTest {
+  id            String                @id @default(cuid())
+  bookingItemId String
+  sampleId      String
+  testId        String
+  testVersionId String
+  status        LabTestStatus         @default(QUEUED)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  startedAt     DateTime?
+  submittedAt   DateTime?
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+  bookingItem   BookingItem           @relation(fields: [bookingItemId], references: [id], onDelete: Restrict)
+  sample        Sample                @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  test          Test                  @relation(fields: [testId], references: [id], onDelete: Restrict)
+  testVersion   TestVersion           @relation(fields: [testVersionId], references: [id], onDelete: Restrict)
+  sampleContext LabTestSampleContext?
+  parameters    LabTestParameter[]
+  result        LabResult?
+  events        LabTestEvent[]
+
+  @@unique([bookingItemId, sampleId])
+  @@index([sampleId, status])
+  @@index([status, createdAt])
+  @@index([testId, status, createdAt])
+}
+
+model LabTestSampleContext {
+  id                     String          @id @default(cuid())
+  labTestId              String          @unique
+  sampleId               String
+  metadataSchemaVersion  Int             @default(1)
+  sampleIdentifier       String
+  accessionNumber        String
+  barcode                String
+  sampleTypeCode         String
+  sampleTypeName         String
+  specimenContainer      String?
+  requiredQuantity       Decimal?        @db.Decimal(12, 3)
+  quantityUnit           String?
+  receivedQuantity       Decimal?        @db.Decimal(12, 3)
+  condition              SampleCondition
+  collectionRequirements String?
+  collectedAt            DateTime?
+  receivedAt             DateTime
+  acceptedAt             DateTime
+  metadata               Json
+  createdAt              DateTime        @default(now())
+  labTest                LabTest         @relation(fields: [labTestId], references: [id], onDelete: Restrict)
+  sample                 Sample          @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+
+  @@index([sampleId, createdAt])
+}
+
+model LabTestParameter {
+  id                    String               @id @default(cuid())
+  labTestId             String
+  parameterDefinitionId String
+  codeSnapshot          String
+  nameSnapshot          String
+  resultTypeSnapshot    ParameterResultType
+  unitSnapshot          String?
+  isRequiredSnapshot    Boolean
+  decimalPrecision      Int?
+  referenceMin          Decimal?             @db.Decimal(14, 4)
+  referenceMax          Decimal?             @db.Decimal(14, 4)
+  referenceText         String?
+  displayOrder          Int
+  createdAt             DateTime             @default(now())
+  labTest               LabTest              @relation(fields: [labTestId], references: [id], onDelete: Restrict)
+  parameterDefinition   ParameterDefinition  @relation(fields: [parameterDefinitionId], references: [id], onDelete: Restrict)
+  resultParameters      LabResultParameter[]
+
+  @@unique([labTestId, parameterDefinitionId])
+  @@index([labTestId, displayOrder])
+  @@index([parameterDefinitionId])
+}
+
+model LabResult {
+  id          String               @id @default(cuid())
+  labTestId   String               @unique
+  revision    Int                  @default(1)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  submittedAt DateTime?
+  completedAt DateTime?
+  labTest     LabTest              @relation(fields: [labTestId], references: [id], onDelete: Restrict)
+  parameters  LabResultParameter[]
+
+  @@index([createdAt])
+}
+
+model LabResultParameter {
+  id                 String            @id @default(cuid())
+  labResultId        String
+  labTestParameterId String
+  numericValue       Decimal?          @db.Decimal(18, 6)
+  numericQualifier   NumericQualifier?
+  textValue          String?
+  booleanValue       Boolean?
+  qualitativeValue   String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  labResult          LabResult         @relation(fields: [labResultId], references: [id], onDelete: Restrict)
+  labTestParameter   LabTestParameter  @relation(fields: [labTestParameterId], references: [id], onDelete: Restrict)
+
+  @@unique([labResultId, labTestParameterId])
+  @@index([labTestParameterId])
+}
+
+model LabTestEvent {
+  id          String         @id @default(cuid())
+  labTestId   String
+  actorUserId String
+  eventType   String
+  fromStatus  LabTestStatus?
+  toStatus    LabTestStatus
+  notes       String?
+  createdAt   DateTime       @default(now())
+  labTest     LabTest        @relation(fields: [labTestId], references: [id], onDelete: Restrict)
+  actor       User           @relation("LabTestEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([labTestId, createdAt, id])
+  @@index([actorUserId, createdAt])
+}
+
+enum ReportStatus {
+  DRAFT
+  AWAITING_VERIFICATION
+  VERIFIED
+  PUBLISHED
+}
+
+enum ReportVersionStatus {
+  AWAITING_VERIFICATION
+  VERIFIED
+  PUBLISHED
+  SUPERSEDED
+}
+
+enum ReportStorageProvider {
+  LOCAL
+  S3
+}
+
+model Report {
+  id                        String          @id @default(cuid())
+  reportNumber              String          @unique
+  bookingId                 String
+  sampleId                  String          @unique
+  status                    ReportStatus    @default(DRAFT)
+  currentVersionId          String?         @unique
+  currentPublishedVersionId String?         @unique
+  createdAt                 DateTime        @default(now())
+  updatedAt                 DateTime        @updatedAt
+  booking                   Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  sample                    Sample          @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  versions                  ReportVersion[] @relation("ReportVersions")
+  currentVersion            ReportVersion?  @relation("CurrentReportVersion", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  currentPublishedVersion   ReportVersion?  @relation("CurrentPublishedReportVersion", fields: [currentPublishedVersionId], references: [id], onDelete: Restrict)
+  events                    ReportEvent[]
+
+  @@index([bookingId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ReportVersion {
+  id                    String                @id @default(cuid())
+  reportId              String
+  versionNumber         Int
+  status                ReportVersionStatus   @default(AWAITING_VERIFICATION)
+  snapshotSchemaVersion Int                   @default(1)
+  snapshot              Json
+  storageProvider       ReportStorageProvider
+  storageKey            String
+  mimeType              String                @default("application/pdf")
+  fileSize              Int
+  checksumSha256        String
+  amendmentReason       String?
+  createdByUserId       String
+  verifiedByUserId      String?
+  publishedByUserId     String?
+  generatedAt           DateTime              @default(now())
+  verifiedAt            DateTime?
+  publishedAt           DateTime?
+  createdAt             DateTime              @default(now())
+  report                Report                @relation("ReportVersions", fields: [reportId], references: [id], onDelete: Restrict)
+  currentForReport      Report?               @relation("CurrentReportVersion")
+  publishedForReport    Report?               @relation("CurrentPublishedReportVersion")
+  createdBy             User                  @relation("ReportVersionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  verifiedBy            User?                 @relation("ReportVersionVerifier", fields: [verifiedByUserId], references: [id], onDelete: Restrict)
+  publishedBy           User?                 @relation("ReportVersionPublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
+  events                ReportEvent[]
+
+  @@unique([reportId, versionNumber])
+  @@unique([storageProvider, storageKey])
+  @@index([status, createdAt])
+  @@index([createdByUserId, createdAt])
+  @@index([verifiedByUserId, verifiedAt])
+  @@index([publishedByUserId, publishedAt])
+}
+
+model ReportEvent {
+  id              String               @id @default(cuid())
+  reportId        String
+  reportVersionId String
+  actorUserId     String
+  eventType       String
+  fromStatus      ReportVersionStatus?
+  toStatus        ReportVersionStatus
+  notes           String?
+  createdAt       DateTime             @default(now())
+  report          Report               @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  reportVersion   ReportVersion        @relation(fields: [reportVersionId], references: [id], onDelete: Restrict)
+  actor           User                 @relation("ReportEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt, id])
+  @@index([reportVersionId, createdAt, id])
+  @@index([actorUserId, createdAt])
+}
+
+enum PaymentProviderKind {
+  RAZORPAY
+  TEST
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+}
+
+model Payment {
+  id                String              @id @default(cuid())
+  bookingId         String
+  customerUserId    String
+  provider          PaymentProviderKind
+  providerOrderId   String?             @unique
+  providerPaymentId String?             @unique
+  amount            Decimal             @db.Decimal(12, 2)
+  currency          String
+  status            PaymentStatus       @default(CREATED)
+  idempotencyKey    String
+  failureCode       String?
+  failureReason     String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  verifiedAt        DateTime?
+  booking           Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customer          User                @relation("PaymentCustomer", fields: [customerUserId], references: [id], onDelete: Restrict)
+  events            PaymentEvent[]
+
+  @@unique([bookingId, idempotencyKey])
+  @@index([bookingId, createdAt])
+  @@index([customerUserId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PaymentEvent {
+  id              String              @id @default(cuid())
+  provider        PaymentProviderKind
+  providerEventId String
+  paymentId       String?
+  eventType       String
+  outcome         String
+  createdAt       DateTime            @default(now())
+  payment         Payment?            @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerEventId])
+  @@index([paymentId, createdAt])
+}
+
+enum NotificationType {
+  BOOKING_CREATED
+  PAYMENT_CONFIRMED
+  PICKUP_SCHEDULED
+  SHIPMENT_IN_TRANSIT
+  SAMPLE_RECEIVED
+  SAMPLE_ACCEPTED
+  SAMPLE_REJECTED
+  LAB_TESTING_STARTED
+  REPORT_PUBLISHED
+}
+
+enum NotificationChannel {
+  IN_APP
+  PUSH
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+}
+
+model Notification {
+  id              String                 @id @default(cuid())
+  recipientUserId String
+  type            NotificationType
+  title           String
+  body            String
+  metadata        Json?
+  dedupeKey       String                 @unique
+  readAt          DateTime?
+  createdAt       DateTime               @default(now())
+  recipient       User                   @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  deliveries      NotificationDelivery[]
+
+  @@index([recipientUserId, createdAt, id])
+  @@index([recipientUserId, readAt, createdAt])
+}
+
+model DeviceRegistration {
+  id         String                 @id @default(cuid())
+  userId     String
+  token      String                 @unique
+  platform   DevicePlatform
+  isActive   Boolean                @default(true)
+  lastSeenAt DateTime               @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, isActive, updatedAt])
+}
+
+model NotificationDelivery {
+  id                   String                     @id @default(cuid())
+  notificationId       String
+  deviceRegistrationId String?
+  channel              NotificationChannel
+  status               NotificationDeliveryStatus @default(PENDING)
+  providerMessageId    String?
+  failureCode          String?
+  attemptedAt          DateTime?
+  deliveredAt          DateTime?
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  notification         Notification               @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deviceRegistration   DeviceRegistration?        @relation(fields: [deviceRegistrationId], references: [id], onDelete: SetNull)
+
+  @@unique([notificationId, channel, deviceRegistrationId], map: "NotificationDelivery_notificationId_channel_deviceRegistrationI")
+  @@index([status, createdAt])
+  @@index([deviceRegistrationId, createdAt])
+}
+
+model RateLimitBucket {
+  keyHash         String   @id
+  namespace       String
+  windowStartedAt DateTime
+  count           Int      @default(1)
+  expiresAt       DateTime
+  updatedAt       DateTime @updatedAt
+
+  @@index([expiresAt])
+}

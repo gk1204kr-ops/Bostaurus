@@ -1,0 +1,77 @@
+{
+  "name": "bostaurus-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:seed-phase3-access": "tsx scripts/seed-phase3-access.ts",
+    "db:seed-phase4-access": "tsx scripts/seed-phase4-access.ts",
+    "db:reset-super-admin": "tsx scripts/reset-super-admin.ts",
+    "db:seed-dev-staff": "tsx scripts/seed-dev-staff.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:seed-cms": "tsx scripts/seed-cms-defaults.ts",
+    "db:migrate-mongo": "tsx scripts/migrate-postgres-to-mongodb.ts",
+    "db:status": "tsx scripts/inspect-demo-data.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1141.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "bcryptjs": "3.0.3",
+    "decimal.js": "^10.6.0",
+    "firebase-admin": "^14.5.0",
+    "mongodb": "^8.0.0",
+    "next": "16.3.4",
+    "nodemailer": "^10.5.0",
+    "pdf-lib": "^1.17.1",
+    "pg": "8.23.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "regenerator-runtime": "^0.14.1",
+    "server-only": "0.0.1",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@eslint/compat": "2.1.1",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "8.15.6",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.3",
+    "dotenv": "17.4.2",
+    "eslint": "10.9.1",
+    "eslint-config-next": "16.3.4",
+    "prettier": "3.9.6",
+    "prisma": "7.10.0",
+    "tsx": "4.23.13",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "fast-uri": "3.1.8",
+    "minimatch@3.1.5": {
+      "brace-expansion": "1.1.21"
+    },
+    "minimatch@10.2.6": {
+      "brace-expansion": "5.0.12"
+    },
+    "mysql2": "3.24.4",
+    "uuid": "11.1.1"
+  }
+}
