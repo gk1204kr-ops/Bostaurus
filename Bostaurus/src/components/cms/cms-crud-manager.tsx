@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { Icon } from "@/components/ui/icon";
+import { extractApiErrorMessage, isValidHrefOrPath } from "@/lib/form-validation";
 import { CmsImageField, CMS_IMAGE_SPECS } from "./cms-image-field";
 
 export type CmsFieldDef = {
@@ -17,6 +18,13 @@ export type CmsFieldDef = {
   placeholder?: string;
   defaultValue?: string | number | boolean;
   helpText?: string;
+  maxLength?: number;
+  minLength?: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  pattern?: string;
+  title?: string;
 };
 
 export type CmsItemRecord = { id: string; [key: string]: unknown };
@@ -103,7 +111,18 @@ export function CmsCrudManager({
           const val = slugValue.trim() || String(fd.get(f.name) ?? "").trim();
           payload[f.name] = val.length ? val : null;
         } else {
-          const val = String(fd.get(f.name) ?? "").trim();
+          const rawVal = String(fd.get(f.name) ?? "").trim();
+          const val = rawVal.length
+            ? rawVal
+            : f.required && typeof f.defaultValue === "string"
+              ? f.defaultValue
+              : "";
+          if (f.required && !val) {
+            throw new Error(`${f.label} cannot be blank.`);
+          }
+          if (val && ["ctaHref", "downloadUrl", "documentUrl"].includes(f.name) && !isValidHrefOrPath(val)) {
+            throw new Error(`${f.label}: Enter a valid https:// URL or /site-path.`);
+          }
           payload[f.name] = val.length ? val : null;
         }
       }
@@ -116,7 +135,7 @@ export function CmsCrudManager({
         body: JSON.stringify(payload),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error?.message ?? "Unable to save CMS item.");
+      if (!res.ok) throw new Error(extractApiErrorMessage(body, "Unable to save CMS item."));
       setMessage(editing ? "✓ Updated and published." : "✓ Created and published.");
       setEditing(null);
       setImageUrls({});
@@ -141,7 +160,7 @@ export function CmsCrudManager({
         method: "DELETE",
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error?.message ?? "Unable to delete item.");
+      if (!res.ok) throw new Error(extractApiErrorMessage(body, "Unable to delete item."));
       setMessage("✓ Record deleted.");
       setConfirmDeleteId(null);
       if (editing?.id === id) setEditing(null);
@@ -341,6 +360,8 @@ export function CmsCrudManager({
                       <textarea
                         name={f.name}
                         required={f.required}
+                        minLength={f.minLength}
+                        maxLength={f.maxLength}
                         rows={4}
                         defaultValue={String(rawVal ?? "")}
                         placeholder={f.placeholder}
@@ -371,6 +392,10 @@ export function CmsCrudManager({
                         name={f.name}
                         type="text"
                         required={f.required}
+                        minLength={f.minLength ?? 2}
+                        maxLength={f.maxLength ?? 160}
+                        pattern={f.pattern ?? "[a-z0-9-]+"}
+                        title={f.title ?? "Use lowercase letters, numbers, and hyphens only."}
                         value={slugValue}
                         onChange={(e) => {
                           setSlugTouched(true);
@@ -388,6 +413,13 @@ export function CmsCrudManager({
                       name={f.name}
                       type={f.type === "number" ? "number" : "text"}
                       required={f.required}
+                      minLength={f.minLength}
+                      maxLength={f.maxLength}
+                      min={f.min}
+                      max={f.max}
+                      step={f.step ?? (f.type === "number" ? 1 : undefined)}
+                      pattern={f.pattern}
+                      title={f.title}
                       defaultValue={rawVal === null || rawVal === undefined ? "" : String(rawVal)}
                       onChange={(e) => {
                         if (f.name === "title" && hasSlugField && !editing && !slugTouched) {

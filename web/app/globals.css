@@ -209,3 +209,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .form-feedback.error { background: #feedef; color: #b33845; }
 .form-feedback.success { background: #eaf8ef; color: #1b6d43; }
 .footer-legal-links a:hover { text-decoration: underline; }
+.field-error { display: block; margin-top: 4px; color: #b91c1c; font-size: 13px; font-weight: 600; }
+.char-count { display: block; margin-top: 4px; color: var(--muted, #5c6f7e); font-size: 12px; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #dc2626; background: #fef2f2; }

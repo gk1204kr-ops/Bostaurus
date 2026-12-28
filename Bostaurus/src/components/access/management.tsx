@@ -2,6 +2,7 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { Icon } from "@/components/ui/icon";
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -47,7 +48,7 @@ function useMutation() {
       });
       const data = await r.json();
       if (!r.ok) {
-        setMessage(data.error?.message ?? "Unable to save.");
+        setMessage(extractApiErrorMessage(data, "Unable to save."));
         return false;
       }
       setMessage("Saved.");
@@ -69,11 +70,13 @@ export function ZoneManagement({ items, pagination }: { items: ZoneDto[]; pagina
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
+    const code = String(data.get("code") ?? "").trim();
+    const name = String(data.get("name") ?? "").trim();
     if (
       await mutate(selected ? "zones/" + selected.id : "zones", selected ? "PATCH" : "POST", {
-        code: data.get("code"),
-        name: data.get("name"),
-        description: data.get("description") || null,
+        code,
+        name,
+        description: String(data.get("description") ?? "").trim() || null,
       })
     ) {
       setSelected(null);
@@ -99,7 +102,7 @@ export function ZoneManagement({ items, pagination }: { items: ZoneDto[]; pagina
             </label>
             <label>
               Name
-              <input name="name" required maxLength={120} defaultValue={selected?.name} />
+              <input name="name" required minLength={2} maxLength={120} defaultValue={selected?.name} />
             </label>
             <label>
               Description
@@ -204,7 +207,7 @@ export function StaffManagement({
           <fieldset disabled={busy}>
             <label>
               Name
-              <input name="name" required maxLength={120} defaultValue={selected?.name} />
+              <input name="name" required minLength={2} maxLength={120} defaultValue={selected?.name} />
             </label>
             <label>
               Email
@@ -226,6 +229,7 @@ export function StaffManagement({
                     autoComplete="new-password"
                     required
                     minLength={12}
+                    maxLength={72}
                     aria-describedby="password-policy"
                   />
                 </label>

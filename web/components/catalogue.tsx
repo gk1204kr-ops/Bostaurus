@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./icon";
 import type { PublicPackageItem, PublicTestItem } from "@/lib/cms";
 
@@ -22,18 +22,29 @@ export function Catalogue({
   const [sort, setSort] = useState("az");
   const [selectedTest, setSelectedTest] = useState<PublicTestItem | null>(null);
 
+  useEffect(() => {
+    if (!selectedTest) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelectedTest(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedTest]);
+
+  const normalizedQuery = query.trim().toLowerCase();
   const visible = useMemo(
     () =>
       tests
         .filter(
           (t) =>
             (category === "all" || t.category.code === category || t.category.id === category) &&
-            `${t.name} ${t.code} ${t.category.name}`.toLowerCase().includes(query.toLowerCase()),
+            (!normalizedQuery ||
+              `${t.name} ${t.code} ${t.category.name}`.toLowerCase().includes(normalizedQuery)),
         )
         .sort((a, b) =>
           sort === "az" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
         ),
-    [category, query, sort, tests],
+    [category, normalizedQuery, sort, tests],
   );
 
   return (
@@ -47,6 +58,7 @@ export function Catalogue({
           <span aria-hidden="true">⌕</span>
           <input
             aria-label="Search tests"
+            maxLength={100}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search test name or code..."

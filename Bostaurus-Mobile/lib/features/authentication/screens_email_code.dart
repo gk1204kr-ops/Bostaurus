@@ -187,6 +187,7 @@ class _CustomerEmailCodeScreenState
                         TextFormField(
                           controller: _email,
                           enabled: !auth.busy,
+                          maxLength: 254,
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           decoration: const InputDecoration(

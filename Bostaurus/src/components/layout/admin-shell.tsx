@@ -190,7 +190,7 @@ const groups: { label: string; items: NavItem[] }[] = [
 ];
 
 function isItemActive(pathname: string, href: string) {
-  return href === "/admin"
+  return href === "/admin" || href === "/admin/cms"
     ? pathname === href
     : pathname === href || pathname.startsWith(href + "/");
 }
@@ -242,23 +242,21 @@ function Navigation({ actor, onNavigate }: { actor: AccessDto; onNavigate?: () =
                 />
               </span>
             </button>
-            {isOpen && (
-              <div className="nav-group-items">
-                {items.map((item) => (
-                  <Link
-                    className="nav-link"
-                    key={item.href}
-                    href={item.href}
-                    aria-current={isItemActive(pathname, item.href) ? "page" : undefined}
-                    onClick={onNavigate}
-                    title={item.label}
-                  >
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+            <div className="nav-group-items" hidden={!isOpen}>
+              {items.map((item) => (
+                <Link
+                  className="nav-link"
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isItemActive(pathname, item.href) ? "page" : undefined}
+                  onClick={onNavigate}
+                  title={item.label}
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
           </div>
         );
       })}

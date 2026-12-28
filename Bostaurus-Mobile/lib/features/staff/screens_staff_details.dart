@@ -1,6 +1,7 @@
 import 'package:bostaurus_mobile/app.dart';
 import 'package:bostaurus_mobile/core/core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'staff.dart';
@@ -375,6 +376,16 @@ class _StaffResultsEntryScreenState
                       )
                     : TextFormField(
                         controller: field,
+                        maxLength: type == 'NUMERIC'
+                            ? 24
+                            : (type == 'QUALITATIVE' ? 120 : 2000),
+                        inputFormatters: type == 'NUMERIC'
+                            ? [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.\-]'),
+                                ),
+                              ]
+                            : null,
                         keyboardType: type == 'NUMERIC'
                             ? const TextInputType.numberWithOptions(
                                 decimal: true,

@@ -211,8 +211,8 @@ export function PackageManagement({
                 void submit(
                   () =>
                     write("packages/" + activePackage.id + "/prices", "POST", {
-                      amount: data.get("amount"),
-                      currency: data.get("currency"),
+                      amount: String(data.get("amount") ?? "").trim(),
+                      currency: String(data.get("currency") ?? "").trim().toUpperCase(),
                       effectiveFrom: data.get("effectiveFrom"),
                     }),
                   form,
@@ -221,11 +221,27 @@ export function PackageManagement({
             >
               <label>
                 Price amount
-                <input name="amount" required inputMode="decimal" placeholder="0.00" />
+                <input
+                  name="amount"
+                  required
+                  inputMode="decimal"
+                  maxLength={13}
+                  pattern="[0-9]{1,10}(\.[0-9]{1,2})?"
+                  title="Enter a positive amount with up to 2 decimal places."
+                  placeholder="0.00"
+                />
               </label>
               <label>
                 Currency
-                <input name="currency" required defaultValue="INR" maxLength={3} />
+                <input
+                  name="currency"
+                  required
+                  defaultValue="INR"
+                  minLength={3}
+                  maxLength={3}
+                  pattern="[A-Za-z]{3}"
+                  title="Enter a 3-letter currency code such as INR."
+                />
               </label>
               <label>
                 Effective from

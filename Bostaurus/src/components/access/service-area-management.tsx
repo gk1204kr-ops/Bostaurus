@@ -2,6 +2,7 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
 import { Icon } from "@/components/ui/icon";
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -29,7 +30,7 @@ export function ServiceAreaManagement({
   const [busy, setBusy] = useState(false);
   const router = useRouter();
 
-  async function save(path: string, body: unknown, method: string) {
+  async function save(path: string, body: unknown, method: string): Promise<boolean> {
     setBusy(true);
     setError("");
     try {
@@ -40,11 +41,13 @@ export function ServiceAreaManagement({
       });
       if (!response.ok) {
         const result = await response.json();
-        throw new Error(result.error?.message ?? "Unable to save.");
+        throw new Error(extractApiErrorMessage(result, "Unable to save."));
       }
       router.refresh();
+      return true;
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to save.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -65,13 +68,15 @@ export function ServiceAreaManagement({
                 "",
                 {
                   zoneId: data.get("zoneId"),
-                  postalCode: data.get("postalCode"),
+                  postalCode: String(data.get("postalCode") ?? "").trim(),
                   customerArrangedCourierAvailable:
                     data.get("customerArrangedCourierAvailable") === "on",
                   bostaurusPickupAvailable: data.get("bostaurusPickupAvailable") === "on",
                 },
                 "POST",
-              );
+              ).then((ok) => {
+                if (ok) form.reset();
+              });
             }}
           >
             <select name="zoneId" required aria-label="Zone">
@@ -83,7 +88,17 @@ export function ServiceAreaManagement({
                   </option>
                 ))}
             </select>
-            <input name="postalCode" required pattern="[0-9]{6}" aria-label="Postal code" placeholder="6-digit PIN" />
+            <input
+              name="postalCode"
+              required
+              minLength={6}
+              maxLength={6}
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              title="Enter a valid 6-digit PIN code"
+              aria-label="Postal code"
+              placeholder="6-digit PIN"
+            />
             <label>
               <input type="checkbox" name="customerArrangedCourierAvailable" defaultChecked />{" "}
               Customer courier

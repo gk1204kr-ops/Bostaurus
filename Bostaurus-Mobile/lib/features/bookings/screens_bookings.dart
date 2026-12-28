@@ -729,6 +729,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
               children: [
                 TextFormField(
                   controller: provider,
+                  maxLength: 120,
                   decoration: const InputDecoration(
                     labelText: 'Courier provider',
                   ),
@@ -739,6 +740,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: tracking,
+                  maxLength: 80,
                   decoration: const InputDecoration(
                     labelText: 'Tracking / AWB',
                   ),
@@ -747,11 +749,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                         r'^[A-Za-z0-9][A-Za-z0-9._/-]{4,79}$',
                       ).hasMatch(value?.trim() ?? '')
                       ? null
-                      : 'Enter a valid tracking number.',
+                      : 'Enter a valid tracking number (5–80 characters).',
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: dispatched,
+                  maxLength: 40,
                   decoration: const InputDecoration(
                     labelText: 'Dispatched at (ISO date/time)',
                   ),

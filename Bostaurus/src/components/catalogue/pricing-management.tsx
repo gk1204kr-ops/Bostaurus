@@ -82,11 +82,17 @@ export function PricingManagement({
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const effectiveFrom = String(data.get("effectiveFrom") ?? "");
+    const effectiveTo = String(data.get("effectiveTo") ?? "").trim();
+    if (effectiveTo && new Date(effectiveTo) <= new Date(effectiveFrom)) {
+      setMessage("Effective end date must be after the start date.");
+      return;
+    }
     const saved = await write(`${kind}/${item.id}/prices`, "POST", {
-      amount: data.get("amount"),
-      currency: data.get("currency"),
-      effectiveFrom: data.get("effectiveFrom"),
-      effectiveTo: data.get("effectiveTo") || null,
+      amount: String(data.get("amount") ?? "").trim(),
+      currency: String(data.get("currency") ?? "").trim().toUpperCase(),
+      effectiveFrom,
+      effectiveTo: effectiveTo || null,
     });
     if (saved) form.reset();
   }
@@ -203,11 +209,27 @@ export function PricingManagement({
             <fieldset disabled={busy}>
               <label>
                 Amount
-                <input name="amount" required inputMode="decimal" placeholder="0.00" />
+                <input
+                  name="amount"
+                  required
+                  inputMode="decimal"
+                  maxLength={13}
+                  pattern="[0-9]{1,10}(\.[0-9]{1,2})?"
+                  title="Enter a positive amount with up to 2 decimal places."
+                  placeholder="0.00"
+                />
               </label>
               <label>
                 Currency
-                <input name="currency" required defaultValue="INR" maxLength={3} />
+                <input
+                  name="currency"
+                  required
+                  defaultValue="INR"
+                  minLength={3}
+                  maxLength={3}
+                  pattern="[A-Za-z]{3}"
+                  title="Enter a 3-letter currency code such as INR."
+                />
               </label>
               <label>
                 Starts
@@ -271,11 +293,17 @@ export function PricingManagement({
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
+              const effectiveFrom = String(data.get("effectiveFrom") ?? "");
+              const effectiveTo = String(data.get("effectiveTo") ?? "").trim();
+              if (effectiveTo && new Date(effectiveTo) <= new Date(effectiveFrom)) {
+                setMessage("Effective end date must be after the start date.");
+                return;
+              }
               void write(`${editing.kind}-prices/${editing.price.id}`, "PATCH", {
-                amount: data.get("amount"),
-                currency: data.get("currency"),
-                effectiveFrom: data.get("effectiveFrom"),
-                effectiveTo: data.get("effectiveTo") || null,
+                amount: String(data.get("amount") ?? "").trim(),
+                currency: String(data.get("currency") ?? "").trim().toUpperCase(),
+                effectiveFrom,
+                effectiveTo: effectiveTo || null,
                 isActive: data.get("isActive") === "on",
               });
             }}
@@ -284,7 +312,15 @@ export function PricingManagement({
             <fieldset disabled={busy}>
               <label>
                 Amount
-                <input name="amount" required defaultValue={editing.price.amount} />
+                <input
+                  name="amount"
+                  required
+                  inputMode="decimal"
+                  maxLength={13}
+                  pattern="[0-9]{1,10}(\.[0-9]{1,2})?"
+                  title="Enter a positive amount with up to 2 decimal places."
+                  defaultValue={editing.price.amount}
+                />
               </label>
               <label>
                 Currency
@@ -292,7 +328,10 @@ export function PricingManagement({
                   name="currency"
                   required
                   defaultValue={editing.price.currency}
+                  minLength={3}
                   maxLength={3}
+                  pattern="[A-Za-z]{3}"
+                  title="Enter a 3-letter currency code such as INR."
                 />
               </label>
               <label>

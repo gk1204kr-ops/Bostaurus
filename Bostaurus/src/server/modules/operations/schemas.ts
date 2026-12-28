@@ -19,17 +19,22 @@ export const operationsPageSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-export const bookingOperationsQuerySchema = operationsPageSchema.extend({
-  search: optionalText,
-  dateFrom: dateOnly,
-  dateTo: dateOnly,
-  status: bookingStatusSchema.optional(),
-  paymentStatus: z.enum(["CREATED", "PENDING", "PAID", "FAILED"]).optional(),
-  zoneId: optionalId,
-  logisticsMode: z.enum(["CUSTOMER_COURIER", "BOSTAURUS_PICKUP"]).optional(),
-  shipmentStatus: shipmentStatusSchema.optional(),
-  sampleStatus: sampleStatusSchema.optional(),
-});
+export const bookingOperationsQuerySchema = operationsPageSchema
+  .extend({
+    search: optionalText,
+    dateFrom: dateOnly,
+    dateTo: dateOnly,
+    status: bookingStatusSchema.optional(),
+    paymentStatus: z.enum(["CREATED", "PENDING", "PAID", "FAILED"]).optional(),
+    zoneId: optionalId,
+    logisticsMode: z.enum(["CUSTOMER_COURIER", "BOSTAURUS_PICKUP"]).optional(),
+    shipmentStatus: shipmentStatusSchema.optional(),
+    sampleStatus: sampleStatusSchema.optional(),
+  })
+  .refine((v) => !v.dateFrom || !v.dateTo || v.dateTo >= v.dateFrom, {
+    message: "End date must be on or after start date.",
+    path: ["dateTo"],
+  });
 
 export const customerOperationsQuerySchema = operationsPageSchema.extend({
   search: optionalText,

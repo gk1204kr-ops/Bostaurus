@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app.dart';
@@ -27,6 +28,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openQuickServiceabilitySheet() {
     final pinController = TextEditingController();
+    final sheetFormKey = GlobalKey<FormState>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -37,79 +39,94 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           20,
           MediaQuery.viewInsetsOf(ctx).bottom + 24,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: BostaurusTheme.pale,
-                    borderRadius: BorderRadius.circular(12),
+        child: Form(
+          key: sheetFormKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: BostaurusTheme.pale,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.location_on_rounded, color: BostaurusTheme.navy),
                   ),
-                  child: const Icon(Icons.location_on_rounded, color: BostaurusTheme.navy),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Check Sample Pickup Availability',
-                        style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-                      ),
-                      Text(
-                        'Enter your 6-digit PIN code or manage saved addresses',
-                        style: TextStyle(fontSize: 12, color: BostaurusTheme.muted),
-                      ),
-                    ],
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Check Sample Pickup Availability',
+                          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Enter your 6-digit PIN code or manage saved addresses',
+                          style: TextStyle(fontSize: 12, color: BostaurusTheme.muted),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: pinController,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: 'Postal PIN code',
-                hintText: 'e.g. 226001',
-                prefixIcon: Icon(Icons.pin_drop_outlined),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      context.push('/addresses');
-                    },
-                    icon: const Icon(Icons.home_work_outlined, size: 18),
-                    label: const Text('Saved Addresses'),
-                  ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: pinController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                maxLength: 6,
+                decoration: const InputDecoration(
+                  labelText: 'Postal PIN code',
+                  hintText: 'e.g. 226001',
+                  prefixIcon: Icon(Icons.pin_drop_outlined),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      context.push('/serviceability');
-                    },
-                    icon: const Icon(Icons.search_rounded, size: 18),
-                    label: const Text('Check PIN'),
+                validator: (value) =>
+                    RegExp(r'^\d{6}$').hasMatch((value ?? '').trim())
+                    ? null
+                    : 'Enter a valid 6-digit PIN code.',
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        context.push('/addresses');
+                      },
+                      icon: const Icon(Icons.home_work_outlined, size: 18),
+                      label: const Text('Saved Addresses'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        if (sheetFormKey.currentState?.validate() != true) {
+                          return;
+                        }
+                        final pin = pinController.text.trim();
+                        Navigator.pop(ctx);
+                        context.push('/serviceability?pin=$pin');
+                      },
+                      icon: const Icon(Icons.search_rounded, size: 18),
+                      label: const Text('Check PIN'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    );
+    ).whenComplete(pinController.dispose);
   }
 
   @override

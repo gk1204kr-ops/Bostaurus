@@ -315,8 +315,16 @@ export async function getPublicNewsBySlug(db: DbClient, slug: string) {
 
 export async function trackPublicSampleOrBooking(db: DbClient, codeRaw: string, emailRaw?: string) {
   const code = codeRaw.trim().toUpperCase();
-  if (!code || code.length < 3 || code.length > 64) {
-    throw new AppError("VALIDATION_ERROR", { code: ["Enter a valid booking number or sample ID."] });
+  if (!code || code.length < 3 || code.length > 64 || !/^[A-Z0-9-]+$/.test(code)) {
+    throw new AppError("VALIDATION_ERROR", {
+      code: ["Enter a valid booking number or sample ID (letters, numbers, and hyphens only)."],
+    });
+  }
+  const normalizedEmail = emailRaw?.trim().toLowerCase() ?? "";
+  if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    throw new AppError("VALIDATION_ERROR", {
+      email: ["Enter a valid email address."],
+    });
   }
   // Safe public lookup: never expose customer PII (phone/address/email); return only milestone progress.
   let booking = await db.booking.findFirst({
@@ -347,8 +355,7 @@ export async function trackPublicSampleOrBooking(db: DbClient, codeRaw: string, 
     booking = sample?.booking ?? null;
   }
   if (!booking) throw new AppError("NOT_FOUND");
-  if (emailRaw?.trim()) {
-    const normalizedEmail = emailRaw.trim().toLowerCase();
+  if (normalizedEmail) {
     const acctEmail = (booking.customer?.customerProfile?.email ?? booking.customer?.email ?? "")
       .trim()
       .toLowerCase();

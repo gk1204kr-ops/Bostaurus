@@ -28,23 +28,40 @@ export function TrackSampleCard({ platformUrl }: { platformUrl: string }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!code.trim() || busy) return;
+    if (busy) return;
+    const trimmedCode = code.trim().toUpperCase();
+    const trimmedEmail = email.trim().toLowerCase();
+    if (trimmedCode.length < 3 || trimmedCode.length > 64 || !/^[A-Z0-9-]+$/.test(trimmedCode)) {
+      setError(
+        "Enter a valid booking number or sample ID (3–64 characters, letters, numbers, and hyphens only).",
+      );
+      setResult(null);
+      return;
+    }
+    if (trimmedEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) || trimmedEmail.length > 254)) {
+      setError("Enter a valid email address or leave email blank.");
+      setResult(null);
+      return;
+    }
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const params = new URLSearchParams({ code: code.trim() });
-      if (email.trim()) params.set("email", email.trim());
+      const params = new URLSearchParams({ code: trimmedCode });
+      if (trimmedEmail) params.set("email", trimmedEmail);
       const res = await fetch(
         `${platformUrl.replace(/\/+$/, "")}/api/v1/public/track?${params.toString()}`,
       );
       const body = (await res.json()) as {
         success?: boolean;
         data?: TrackingResult;
-        error?: { message?: string };
+        error?: { message?: string; fields?: Record<string, string[]> };
       };
       if (!res.ok || !body.success || !body.data) {
-        setError(body.error?.message ?? "No matching booking or sample found.");
+        const fieldMsg = body.error?.fields
+          ? Object.values(body.error.fields).flat()[0]
+          : undefined;
+        setError(fieldMsg ?? body.error?.message ?? "No matching booking or sample found.");
         return;
       }
       setResult(body.data);
@@ -59,13 +76,17 @@ export function TrackSampleCard({ platformUrl }: { platformUrl: string }) {
     <article className="track-card">
       <h2>Track Your Sample</h2>
       <p>Enter your booking number or sample ID to check live progress.</p>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         <label htmlFor="tracking-id">Booking / Sample ID</label>
         <input
           id="tracking-id"
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="e.g. BST-00000001 or BST-SMP-..."
+          minLength={3}
+          maxLength={64}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "tracking-error" : undefined}
           required
         />
         <div className="tracking-actions">
@@ -74,6 +95,7 @@ export function TrackSampleCard({ platformUrl }: { platformUrl: string }) {
             <input
               id="tracking-email"
               type="email"
+              maxLength={254}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter Email (Optional)"
@@ -85,7 +107,7 @@ export function TrackSampleCard({ platformUrl }: { platformUrl: string }) {
         </div>
       </form>
       {error && (
-        <p className="track-error" role="alert">
+        <p id="tracking-error" className="track-error" role="alert">
           {error}
         </p>
       )}

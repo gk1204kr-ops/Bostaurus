@@ -9,11 +9,12 @@ const optionalText = z.string().trim().max(2000).nullable().optional();
 const decimal = z
   .string()
   .trim()
-  .regex(/^\d{1,10}(\.\d{1,4})?$/);
+  .regex(/^-?\d{1,10}(\.\d{1,4})?$/);
 const money = z
   .string()
   .trim()
-  .regex(/^\d{1,10}(\.\d{1,2})?$/);
+  .regex(/^\d{1,10}(\.\d{1,2})?$/)
+  .refine((value) => Number(value) > 0, "Amount must be greater than zero.");
 
 export const catalogueCategorySchema = z.strictObject({
   code,

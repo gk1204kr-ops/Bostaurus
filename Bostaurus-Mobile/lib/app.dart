@@ -376,7 +376,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/serviceability',
-            builder: (context, state) => const ServiceabilityScreen(),
+            builder: (context, state) => ServiceabilityScreen(
+              initialPin: state.uri.queryParameters['pin'],
+            ),
           ),
           GoRoute(
             path: '/profile',

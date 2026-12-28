@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { uploadTestImage, validateCatalogueInput, writeCatalogue as write } from "./requests";
-import { catalogueImageHelp } from "@/contracts/catalogue-image";
+import { catalogueImageHelp, validateCatalogueImage } from "@/contracts/catalogue-image";
 
 type Choice = { id: string; code: string; name: string };
 type Parameter = Choice & {
@@ -126,7 +126,24 @@ export function TestDetail({
                 </label>
                 <label>
                   Replace image
-                  <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+                  <input
+                    name="image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      const chosen = event.currentTarget.files?.[0];
+                      if (!chosen) return;
+                      try {
+                        validateCatalogueImage(chosen);
+                        setMessage("");
+                      } catch (error) {
+                        setMessage(
+                          error instanceof Error ? error.message : "Invalid image selected.",
+                        );
+                        event.currentTarget.value = "";
+                      }
+                    }}
+                  />
                   <small>{catalogueImageHelp}</small>
                 </label>
                 <button>Save presentation</button>
@@ -147,18 +164,25 @@ export function TestDetail({
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
+              const sampleQuantity = String(data.get("sampleQuantity") ?? "").trim() || null;
+              const sampleQuantityUnit = String(data.get("sampleQuantityUnit") ?? "").trim() || null;
+              if (sampleQuantity && !sampleQuantityUnit) {
+                setMessage("Quantity unit is required when sample quantity is specified.");
+                return;
+              }
               void act(() =>
                 write(`tests/${detail.id}/versions`, "POST", {
                   sampleTypeId: data.get("sampleTypeId"),
-                  description: data.get("description") || null,
-                  sampleQuantity: data.get("sampleQuantity") || null,
-                  sampleQuantityUnit: data.get("sampleQuantityUnit") || null,
-                  sampleInstructions: data.get("sampleInstructions") || null,
-                  customerInstructions: data.get("customerInstructions") || null,
+                  description: String(data.get("description") ?? "").trim() || null,
+                  sampleQuantity,
+                  sampleQuantityUnit,
+                  sampleInstructions: String(data.get("sampleInstructions") ?? "").trim() || null,
+                  customerInstructions:
+                    String(data.get("customerInstructions") ?? "").trim() || null,
                   turnaroundHours: data.get("turnaroundHours")
                     ? Number(data.get("turnaroundHours"))
                     : null,
-                  methodReference: data.get("methodReference") || null,
+                  methodReference: String(data.get("methodReference") ?? "").trim() || null,
                 }),
               );
             }}
@@ -315,15 +339,25 @@ export function TestDetail({
                 </label>
                 <label>
                   Decimal precision
-                  <input name="decimalPrecision" type="number" min="0" max="6" />
+                  <input name="decimalPrecision" type="number" min="0" max="6" step="1" />
                 </label>
                 <label>
                   Reference minimum
-                  <input name="referenceMin" inputMode="decimal" />
+                  <input
+                    name="referenceMin"
+                    inputMode="decimal"
+                    pattern="-?[0-9]{1,10}(\.[0-9]{1,4})?"
+                    title="Enter a valid number (up to 4 decimal places)."
+                  />
                 </label>
                 <label>
                   Reference maximum
-                  <input name="referenceMax" inputMode="decimal" />
+                  <input
+                    name="referenceMax"
+                    inputMode="decimal"
+                    pattern="-?[0-9]{1,10}(\.[0-9]{1,4})?"
+                    title="Enter a valid number (up to 4 decimal places)."
+                  />
                 </label>
                 <label>
                   Text / qualitative reference

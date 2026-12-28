@@ -28,15 +28,20 @@ const optionalDate = z.preprocess(
     .optional(),
 );
 
-export const labTestQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(30),
-  search: optionalText,
-  zoneId: optionalText,
-  status: optionalStatus,
-  dateFrom: optionalDate,
-  dateTo: optionalDate,
-});
+export const labTestQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(30),
+    search: optionalText,
+    zoneId: optionalText,
+    status: optionalStatus,
+    dateFrom: optionalDate,
+    dateTo: optionalDate,
+  })
+  .refine((v) => !v.dateFrom || !v.dateTo || v.dateTo >= v.dateFrom, {
+    message: "End date must be on or after start date.",
+    path: ["dateTo"],
+  });
 
 const resultValueSchema = z
   .object({

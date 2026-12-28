@@ -33,7 +33,11 @@ export default async function ServicesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [cms, params] = await Promise.all([fetchPublicCms(), searchParams]);
-  const initialCategory = typeof params.category === "string" ? params.category : "all";
+  const rawCategory = typeof params.category === "string" ? params.category.trim() : "";
+  const validCategory = cms.catalogue.categories.some(
+    (c) => c.code === rawCategory || c.id === rawCategory,
+  );
+  const initialCategory = validCategory ? rawCategory : "all";
 
   return (
     <main>

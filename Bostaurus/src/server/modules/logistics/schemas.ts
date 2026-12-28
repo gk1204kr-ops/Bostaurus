@@ -63,7 +63,10 @@ export const sampleConditionSchema = z.enum([
 export const receiveSampleSchema = z
   .object({
     receivedAt: dateTime.optional(),
-    receivedQuantity: z.string().regex(/^[0-9]{1,9}(?:\.[0-9]{1,3})?$/),
+    receivedQuantity: z
+      .string()
+      .regex(/^[0-9]{1,9}(?:\.[0-9]{1,3})?$/)
+      .refine((v) => Number(v) > 0, "Received quantity must be greater than zero."),
     condition: sampleConditionSchema,
     specimenContainer: z.string().trim().min(1).max(120).optional(),
     notes: z.string().trim().min(1).max(500).optional(),

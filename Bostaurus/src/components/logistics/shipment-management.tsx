@@ -1,5 +1,6 @@
 "use client";
 
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -41,8 +42,8 @@ export function ShipmentManagement({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      const result = (await response.json()) as { error?: { message?: string } };
-      if (!response.ok) throw new Error(result.error?.message ?? "Could not update shipment");
+      const result = (await response.json()) as unknown;
+      if (!response.ok) throw new Error(extractApiErrorMessage(result, "Could not update shipment"));
       setMessage("Shipment updated.");
       router.refresh();
     } catch (error) {
@@ -78,11 +79,11 @@ export function ShipmentManagement({
         <>
           <label>
             Courier provider
-            <input name="courierProvider" />
+            <input name="courierProvider" maxLength={120} />
           </label>
           <label>
             Pickup reference
-            <input name="pickupReference" />
+            <input name="pickupReference" maxLength={120} />
           </label>
           <label>
             Scheduled pickup
@@ -96,7 +97,7 @@ export function ShipmentManagement({
       )}
       <label>
         Tracking / AWB
-        <input name="trackingNumber" />
+        <input name="trackingNumber" maxLength={120} />
       </label>
       <label>
         Dispatched at

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { extractApiErrorMessage } from "@/lib/form-validation";
 
 export type CmsImageSpec = {
   placement: string;
@@ -89,7 +90,7 @@ export function CmsImageField({
       form.set("image", file);
       const res = await fetch("/api/v1/admin/cms/upload", { method: "POST", body: form });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error?.message ?? "Upload failed.");
+      if (!res.ok) throw new Error(extractApiErrorMessage(body, "Upload failed."));
       onChange(body.data.imageUrl);
       setUploadSuccess("Uploaded to Cloudinary. Remember to click Save/Publish below.");
     } catch (err) {
@@ -116,6 +117,9 @@ export function CmsImageField({
             name={name}
             required={required}
             disabled={disabled || uploading}
+            maxLength={500}
+            pattern="(/|https?://|data:image/).+"
+            title="Upload an image or enter a valid https:// URL or /path"
             value={value}
             onChange={(e) => {
               setUploadSuccess("");

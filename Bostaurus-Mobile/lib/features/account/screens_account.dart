@@ -9,7 +9,8 @@ import 'account.dart';
 import 'profile_photo.dart';
 
 class ServiceabilityScreen extends ConsumerStatefulWidget {
-  const ServiceabilityScreen({super.key});
+  const ServiceabilityScreen({this.initialPin, super.key});
+  final String? initialPin;
 
   @override
   ConsumerState<ServiceabilityScreen> createState() =>
@@ -17,9 +18,22 @@ class ServiceabilityScreen extends ConsumerStatefulWidget {
 }
 
 class _ServiceabilityScreenState extends ConsumerState<ServiceabilityScreen> {
+  final _form = GlobalKey<FormState>();
   final _postalCode = TextEditingController();
   Serviceability? _result;
   bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final pin = widget.initialPin?.trim() ?? '';
+    if (RegExp(r'^\d{6}$').hasMatch(pin)) {
+      _postalCode.text = pin;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _check();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -28,13 +42,8 @@ class _ServiceabilityScreenState extends ConsumerState<ServiceabilityScreen> {
   }
 
   Future<void> _check() async {
+    if (_form.currentState?.validate() != true) return;
     final code = _postalCode.text.trim();
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a six-digit postal code.')),
-      );
-      return;
-    }
     setState(() {
       _loading = true;
       _result = null;
@@ -55,33 +64,43 @@ class _ServiceabilityScreenState extends ConsumerState<ServiceabilityScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Serviceability')),
     body: PageFrame(
-      child: ListView(
-        children: [
-          Text(
-            'Check your postal code',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'See which sample delivery options are available in your area.',
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _postalCode,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(labelText: 'Postal code'),
-            onSubmitted: (_) => _check(),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _loading ? null : _check,
-            child: Text(_loading ? 'Checking…' : 'Check availability'),
-          ),
+      child: Form(
+        key: _form,
+        child: ListView(
+          children: [
+            Text(
+              'Check your postal code',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'See which sample delivery options are available in your area.',
+            ),
+            const SizedBox(height: 20),
+            TextFormField(
+              controller: _postalCode,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              maxLength: 6,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                labelText: 'Postal code',
+                hintText: '6-digit PIN code',
+              ),
+              validator: (value) =>
+                  RegExp(r'^\d{6}$').hasMatch((value ?? '').trim())
+                  ? null
+                  : 'Enter a six-digit postal code.',
+              onFieldSubmitted: (_) => _check(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _loading ? null : _check,
+              child: Text(_loading ? 'Checking…' : 'Check availability'),
+            ),
           if (_result != null) ...[
             const SizedBox(height: 24),
             Card(
@@ -481,11 +500,12 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final email = _email.text.trim().toLowerCase();
       final updated = await ref
           .read(accountRepositoryProvider)
           .updateProfile(
             _name.text.trim(),
-            _email.text.trim().isEmpty ? null : _email.text.trim(),
+            email.isEmpty ? null : email,
           );
       ref.read(authControllerProvider).updateCustomer(updated);
       ref.invalidate(profileProvider);
@@ -504,19 +524,27 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       children: [
         TextFormField(
           controller: _name,
+          maxLength: 120,
           decoration: const InputDecoration(labelText: 'Full name'),
           validator: (value) =>
-              value == null || value.trim().isEmpty ? 'Enter your name.' : null,
+              value == null || value.trim().length < 2
+              ? 'Enter your full name (at least 2 characters).'
+              : null,
         ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _email,
+          maxLength: 254,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(labelText: 'Email (optional)'),
-          validator: (value) =>
-              value != null && value.isNotEmpty && !value.contains('@')
-              ? 'Enter a valid email.'
-              : null,
+          validator: (value) {
+            final trimmed = (value ?? '').trim();
+            if (trimmed.isEmpty) return null;
+            return trimmed.length <= 254 &&
+                    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed)
+                ? null
+                : 'Enter a valid email address.';
+          },
         ),
         const SizedBox(height: 20),
         FilledButton(
@@ -774,37 +802,66 @@ class _AddressEditorState extends ConsumerState<_AddressEditor> {
     String label, {
     bool required = false,
     TextInputType? keyboardType,
+    int? maxLength,
+    String? Function(String?)? validator,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: TextFormField(
       controller: _fields[key],
       keyboardType: keyboardType,
+      maxLength: maxLength,
       decoration: InputDecoration(labelText: label),
-      validator: required
-          ? (value) =>
-                value == null || value.trim().isEmpty ? 'Enter $label.' : null
-          : null,
+      validator:
+          validator ??
+          (required
+              ? (value) => value == null || value.trim().length < 2
+                    ? 'Enter $label (at least 2 characters).'
+                    : null
+              : null),
     ),
   );
+
+  String? _validateOptionalPhone(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    if (!RegExp(r'^\+?[0-9][0-9\s\-().]{6,23}$').hasMatch(trimmed)) {
+      return 'Enter a valid phone number (7–15 digits).';
+    }
+    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 7 && digits.length <= 15
+        ? null
+        : 'Enter a valid phone number (7–15 digits).';
+  }
 
   @override
   Widget build(BuildContext context) => Form(
     key: _form,
     child: ListView(
       children: [
-        _field('label', 'Label'),
-        _field('recipientName', 'Recipient name', required: true),
-        _field('phone', 'Phone', keyboardType: TextInputType.phone),
-        _field('addressLine1', 'Address line 1', required: true),
-        _field('addressLine2', 'Address line 2'),
-        _field('landmark', 'Landmark'),
-        _field('city', 'City', required: true),
-        _field('state', 'State', required: true),
+        _field('label', 'Label', maxLength: 40),
+        _field('recipientName', 'Recipient name', required: true, maxLength: 120),
+        _field(
+          'phone',
+          'Phone',
+          keyboardType: TextInputType.phone,
+          maxLength: 24,
+          validator: _validateOptionalPhone,
+        ),
+        _field('addressLine1', 'Address line 1', required: true, maxLength: 200),
+        _field('addressLine2', 'Address line 2', maxLength: 200),
+        _field('landmark', 'Landmark', maxLength: 120),
+        _field('city', 'City', required: true, maxLength: 80),
+        _field('state', 'State', required: true, maxLength: 80),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: TextFormField(
             controller: _fields['postalCode'],
             keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            maxLength: 6,
             decoration: const InputDecoration(labelText: 'Postal code'),
             validator: (value) =>
                 RegExp(r'^\d{6}$').hasMatch(value?.trim() ?? '')
@@ -817,16 +874,21 @@ class _AddressEditorState extends ConsumerState<_AddressEditor> {
           child: TextFormField(
             controller: _fields['country'],
             textCapitalization: TextCapitalization.characters,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z]')),
+              LengthLimitingTextInputFormatter(2),
+            ],
+            maxLength: 2,
             decoration: const InputDecoration(
               labelText: 'Country code (optional)',
               hintText: 'IN',
             ),
-            validator: (value) =>
-                value == null ||
-                    value.trim().isEmpty ||
-                    value.trim().length == 2
-                ? null
-                : 'Enter a two-letter country code.',
+            validator: (value) {
+              final trimmed = (value ?? '').trim();
+              return trimmed.isEmpty || RegExp(r'^[A-Za-z]{2}$').hasMatch(trimmed)
+                  ? null
+                  : 'Enter a two-letter country code.';
+            },
           ),
         ),
         SwitchListTile(

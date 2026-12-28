@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/ui/data-table";
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import type { CmsEnquiryRecord } from "@/server/db/types";
 
 export function CmsEnquiriesManager({
@@ -30,7 +31,8 @@ export function CmsEnquiriesManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, notes }),
       });
-      if (!res.ok) throw new Error("Unable to update enquiry status.");
+      const body = await res.json();
+      if (!res.ok) throw new Error(extractApiErrorMessage(body, "Unable to update enquiry status."));
       setMessage("✓ Enquiry status updated.");
       router.refresh();
     } catch (err) {

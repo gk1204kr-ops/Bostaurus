@@ -1,5 +1,6 @@
 "use client";
 
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -56,8 +57,8 @@ export function ResultWorkspace(props: Props) {
         headers: body ? { "content-type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
-      const payload = (await response.json()) as { error?: { message?: string } };
-      if (!response.ok) throw new Error(payload.error?.message ?? "Laboratory action failed");
+      const payload = (await response.json()) as unknown;
+      if (!response.ok) throw new Error(extractApiErrorMessage(payload, "Laboratory action failed"));
       setMessage("Laboratory record updated.");
       router.refresh();
     } catch (error) {
@@ -147,6 +148,7 @@ export function ResultWorkspace(props: Props) {
                   <input
                     name={`value:${parameter.id}`}
                     type="number"
+                    required={parameter.isRequired}
                     step={
                       parameter.decimalPrecision === null
                         ? "any"
@@ -162,6 +164,7 @@ export function ResultWorkspace(props: Props) {
                 Value
                 <select
                   name={`value:${parameter.id}`}
+                  required={parameter.isRequired}
                   defaultValue={
                     parameter.value?.booleanValue === null ||
                     parameter.value?.booleanValue === undefined
@@ -180,6 +183,7 @@ export function ResultWorkspace(props: Props) {
                 Value
                 <textarea
                   name={`value:${parameter.id}`}
+                  required={parameter.isRequired}
                   defaultValue={parameter.value?.textValue ?? ""}
                   maxLength={2000}
                 />
@@ -190,6 +194,7 @@ export function ResultWorkspace(props: Props) {
                 Value
                 <input
                   name={`value:${parameter.id}`}
+                  required={parameter.isRequired}
                   defaultValue={parameter.value?.qualitativeValue ?? ""}
                   maxLength={120}
                 />

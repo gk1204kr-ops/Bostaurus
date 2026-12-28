@@ -77,11 +77,13 @@ export function ResourceTabs({
                   {item.fileType} | {item.fileSize} — {item.description}
                 </small>
               </span>
-              <Link href={item.downloadUrl || "/contact"}>
-                {item.downloadUrl && item.downloadUrl.startsWith("http")
-                  ? "Download ↓"
-                  : "Request copy ↓"}
-              </Link>
+              {item.downloadUrl && item.downloadUrl.startsWith("http") ? (
+                <a href={item.downloadUrl} target="_blank" rel="noreferrer">
+                  Download ↓
+                </a>
+              ) : (
+                <Link href={item.downloadUrl || "/contact"}>Request copy ↓</Link>
+              )}
             </article>
           ))}
           {filteredResources.length === 0 && <p>No resources published in this section yet.</p>}

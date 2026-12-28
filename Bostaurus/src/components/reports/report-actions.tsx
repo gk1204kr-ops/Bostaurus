@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { extractApiErrorMessage } from "@/lib/form-validation";
 
 async function action(path: string, body?: object) {
   const response = await fetch(path, {
@@ -10,8 +11,8 @@ async function action(path: string, body?: object) {
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const payload = (await response.json()) as { error?: { message?: string } };
-  if (!response.ok) throw new Error(payload.error?.message ?? "Report action failed");
+  const payload = (await response.json()) as unknown;
+  if (!response.ok) throw new Error(extractApiErrorMessage(payload, "Report action failed"));
 }
 
 export function GenerateReportButton({ sampleId }: { sampleId: string }) {

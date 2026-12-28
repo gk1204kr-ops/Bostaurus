@@ -1,5 +1,6 @@
 "use client";
 
+import { extractApiErrorMessage } from "@/lib/form-validation";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -16,8 +17,8 @@ export function SampleIntake({ id, status }: { id: string; status: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-      const result = (await response.json()) as { error?: { message?: string } };
-      if (!response.ok) throw new Error(result.error?.message ?? "Could not update sample");
+      const result = (await response.json()) as unknown;
+      if (!response.ok) throw new Error(extractApiErrorMessage(result, "Could not update sample"));
       setMessage("Sample updated.");
       router.refresh();
     } catch (error) {
@@ -29,31 +30,38 @@ export function SampleIntake({ id, status }: { id: string; status: string }) {
   function receive(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const qty = String(form.get("receivedQuantity") ?? "").trim();
+    if (!Number.isFinite(Number(qty)) || Number(qty) <= 0) {
+      setMessage("Received quantity must be greater than zero.");
+      return;
+    }
+    const specimenContainer = String(form.get("specimenContainer") ?? "").trim();
+    const notes = String(form.get("notes") ?? "").trim();
     void send("receive", {
-      receivedQuantity: String(form.get("receivedQuantity")),
+      receivedQuantity: qty,
       condition: String(form.get("condition")),
-      ...(form.get("specimenContainer")
-        ? { specimenContainer: String(form.get("specimenContainer")) }
-        : {}),
-      ...(form.get("notes") ? { notes: String(form.get("notes")) } : {}),
+      ...(specimenContainer ? { specimenContainer } : {}),
+      ...(notes ? { notes } : {}),
     });
   }
   function decide(event: FormEvent<HTMLFormElement>, action: "accept" | "reject") {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const rejectionReason = String(form.get("rejectionReason") ?? "").trim();
+    const accessionNumber = String(form.get("accessionNumber") ?? "").trim().toUpperCase();
+    const barcode = String(form.get("barcode") ?? "").trim().toUpperCase();
+    const notes = String(form.get("notes") ?? "").trim();
     void send(
       action,
       action === "reject"
         ? {
-            rejectionReason: String(form.get("rejectionReason")),
-            ...(form.get("notes") ? { notes: String(form.get("notes")) } : {}),
+            rejectionReason,
+            ...(notes ? { notes } : {}),
           }
         : {
-            ...(form.get("accessionNumber")
-              ? { accessionNumber: String(form.get("accessionNumber")) }
-              : {}),
-            ...(form.get("barcode") ? { barcode: String(form.get("barcode")) } : {}),
-            ...(form.get("notes") ? { notes: String(form.get("notes")) } : {}),
+            ...(accessionNumber ? { accessionNumber } : {}),
+            ...(barcode ? { barcode } : {}),
+            ...(notes ? { notes } : {}),
           },
     );
   }
@@ -64,7 +72,14 @@ export function SampleIntake({ id, status }: { id: string; status: string }) {
           <h2>Record receipt</h2>
           <label>
             Received quantity
-            <input name="receivedQuantity" inputMode="decimal" required />
+            <input
+              name="receivedQuantity"
+              inputMode="decimal"
+              required
+              maxLength={13}
+              pattern="[0-9]{1,9}(\.[0-9]{1,3})?"
+              title="Enter a positive quantity with up to 3 decimal places."
+            />
           </label>
           <label>
             Condition
@@ -76,7 +91,7 @@ export function SampleIntake({ id, status }: { id: string; status: string }) {
           </label>
           <label>
             Container
-            <input name="specimenContainer" />
+            <input name="specimenContainer" maxLength={120} />
           </label>
           <label>
             Notes
@@ -92,11 +107,21 @@ export function SampleIntake({ id, status }: { id: string; status: string }) {
             <p>Leave identifiers blank to generate concurrency-safe values.</p>
             <label>
               Accession number
-              <input name="accessionNumber" />
+              <input
+                name="accessionNumber"
+                maxLength={40}
+                pattern="[A-Za-z0-9][A-Za-z0-9-]{5,39}"
+                title="Leave blank to auto-generate, or enter 6-40 alphanumeric characters/hyphens."
+              />
             </label>
             <label>
               Barcode
-              <input name="barcode" />
+              <input
+                name="barcode"
+                maxLength={40}
+                pattern="[A-Za-z0-9][A-Za-z0-9-]{5,39}"
+                title="Leave blank to auto-generate, or enter 6-40 alphanumeric characters/hyphens."
+              />
             </label>
             <label>
               Notes

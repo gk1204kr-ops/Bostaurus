@@ -3,6 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { CmsSiteSettingsRecord } from "@/server/db/types";
+import {
+  extractApiErrorMessage,
+  isValidHrefOrPath,
+  isValidPhoneInput,
+} from "@/lib/form-validation";
 import { CmsImageField, CMS_IMAGE_SPECS } from "./cms-image-field";
 
 export function CmsSettingsForm({
@@ -52,8 +57,21 @@ export function CmsSettingsForm({
     setMessage("");
     try {
       const fd = new FormData(e.currentTarget);
+      const rawEntries = Object.fromEntries(fd.entries());
+      const phone = String(rawEntries.phone ?? "").trim();
+      const platformUrl = String(rawEntries.platformUrl ?? "").trim();
+      const heroCtaHref = String(rawEntries.heroCtaHref ?? "").trim();
+      if (!isValidPhoneInput(phone)) {
+        throw new Error("Support Phone must contain a valid 7-15 digit phone number.");
+      }
+      if (!isValidHrefOrPath(platformUrl)) {
+        throw new Error("Portal URL must be a valid https:// URL or /path.");
+      }
+      if (!isValidHrefOrPath(heroCtaHref)) {
+        throw new Error("Hero Button Link must be a valid https:// URL or /path.");
+      }
       const payload = {
-        ...Object.fromEntries(fd.entries()),
+        ...rawEntries,
         heroImageUrl,
         aboutStoryImageUrl,
         logoUrl,
@@ -72,7 +90,7 @@ export function CmsSettingsForm({
         body: JSON.stringify(payload),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error?.message ?? "Failed to update settings.");
+      if (!res.ok) throw new Error(extractApiErrorMessage(body, "Failed to update settings."));
       setMessage("✓ Changes saved and published to your live website and Android app.");
       router.refresh();
     } catch (err) {
@@ -100,35 +118,43 @@ export function CmsSettingsForm({
           </div>
           <label>
             Brand Name
-            <input name="brandName" required defaultValue={settings.brandName} />
+            <input name="brandName" required maxLength={80} defaultValue={settings.brandName} />
           </label>
           <label>
             Brand Tagline
-            <input name="brandTagline" required defaultValue={settings.brandTagline} />
+            <input name="brandTagline" required maxLength={160} defaultValue={settings.brandTagline} />
           </label>
           <label>
             Support Phone
-            <input name="phone" required defaultValue={settings.phone} />
+            <input
+              name="phone"
+              type="tel"
+              required
+              maxLength={40}
+              pattern="^\+?[0-9][0-9\s\-().]{6,23}$"
+              title="Enter a valid phone number (7-15 digits)."
+              defaultValue={settings.phone}
+            />
           </label>
           <label>
             Support Email
-            <input name="email" type="email" required defaultValue={settings.email} />
+            <input name="email" type="email" required maxLength={254} defaultValue={settings.email} />
           </label>
           <label>
             Laboratory Address
-            <input name="address" required defaultValue={settings.address} />
+            <input name="address" required maxLength={240} defaultValue={settings.address} />
           </label>
           <label>
             Portal URL
-            <input name="platformUrl" required defaultValue={settings.platformUrl} />
+            <input name="platformUrl" required maxLength={300} defaultValue={settings.platformUrl} />
           </label>
           <label className="full-span">
             Footer Tagline
-            <input name="footerTagline" required defaultValue={settings.footerTagline} />
+            <input name="footerTagline" required maxLength={200} defaultValue={settings.footerTagline} />
           </label>
           <label className="full-span">
             Copyright Line
-            <input name="copyrightText" required defaultValue={settings.copyrightText} />
+            <input name="copyrightText" required maxLength={160} defaultValue={settings.copyrightText} />
           </label>
           <CmsImageField
             label="Website Logo Image URL"
@@ -148,23 +174,23 @@ export function CmsSettingsForm({
           </div>
           <label>
             Hero Eyebrow Tag
-            <input name="heroEyebrow" required defaultValue={settings.heroEyebrow} />
+            <input name="heroEyebrow" required maxLength={100} defaultValue={settings.heroEyebrow} />
           </label>
           <label>
             Hero Button Text
-            <input name="heroCtaLabel" required defaultValue={settings.heroCtaLabel} />
+            <input name="heroCtaLabel" required maxLength={60} defaultValue={settings.heroCtaLabel} />
           </label>
           <label>
             Hero Button Link
-            <input name="heroCtaHref" required defaultValue={settings.heroCtaHref} />
+            <input name="heroCtaHref" required maxLength={240} defaultValue={settings.heroCtaHref} />
           </label>
           <label className="full-span">
             Hero Main Headline
-            <input name="heroTitle" required defaultValue={settings.heroTitle} />
+            <input name="heroTitle" required maxLength={200} defaultValue={settings.heroTitle} />
           </label>
           <label className="full-span">
             Hero Subtitle
-            <textarea name="heroSubtitle" required rows={3} defaultValue={settings.heroSubtitle} />
+            <textarea name="heroSubtitle" required maxLength={500} rows={3} defaultValue={settings.heroSubtitle} />
           </label>
           <CmsImageField
             label="Homepage Hero Image URL"
@@ -407,25 +433,26 @@ export function CmsSettingsForm({
           </div>
           <label>
             About Story Heading
-            <input name="aboutStoryTitle" required defaultValue={settings.aboutStoryTitle} />
+            <input name="aboutStoryTitle" required maxLength={120} defaultValue={settings.aboutStoryTitle} />
           </label>
           <label>
             Mission Heading
-            <input name="aboutMissionTitle" required defaultValue={settings.aboutMissionTitle} />
+            <input name="aboutMissionTitle" required maxLength={120} defaultValue={settings.aboutMissionTitle} />
           </label>
           <label>
             Vision Heading
-            <input name="aboutVisionTitle" required defaultValue={settings.aboutVisionTitle} />
+            <input name="aboutVisionTitle" required maxLength={120} defaultValue={settings.aboutVisionTitle} />
           </label>
           <label className="full-span">
             About Story Content
-            <textarea name="aboutStoryBody" required rows={4} defaultValue={settings.aboutStoryBody} />
+            <textarea name="aboutStoryBody" required maxLength={4000} rows={4} defaultValue={settings.aboutStoryBody} />
           </label>
           <label className="full-span">
             Mission Content
             <textarea
               name="aboutMissionBody"
               required
+              maxLength={1000}
               rows={2}
               defaultValue={settings.aboutMissionBody}
             />
@@ -435,6 +462,7 @@ export function CmsSettingsForm({
             <textarea
               name="aboutVisionBody"
               required
+              maxLength={1000}
               rows={2}
               defaultValue={settings.aboutVisionBody}
             />
@@ -451,24 +479,25 @@ export function CmsSettingsForm({
 
           <label>
             Privacy Policy Title
-            <input name="privacyPolicyTitle" required defaultValue={settings.privacyPolicyTitle} />
+            <input name="privacyPolicyTitle" required maxLength={120} defaultValue={settings.privacyPolicyTitle} />
           </label>
           <label>
             Terms Title
-            <input name="termsTitle" required defaultValue={settings.termsTitle} />
+            <input name="termsTitle" required maxLength={120} defaultValue={settings.termsTitle} />
           </label>
           <label className="full-span">
             Privacy Policy Content
             <textarea
               name="privacyPolicyBody"
               required
+              maxLength={6000}
               rows={4}
               defaultValue={settings.privacyPolicyBody}
             />
           </label>
           <label className="full-span">
             Terms &amp; Conditions Content
-            <textarea name="termsBody" required rows={4} defaultValue={settings.termsBody} />
+            <textarea name="termsBody" required maxLength={6000} rows={4} defaultValue={settings.termsBody} />
           </label>
 
           {canManage && (

@@ -16,7 +16,8 @@ export default async function ContactPage({
 }) {
   const [cms, params] = await Promise.all([fetchPublicCms(), searchParams]);
   const { settings } = cms;
-  const defaultSubject = typeof params.subject === "string" ? params.subject : "";
+  const defaultSubject =
+    typeof params.subject === "string" ? params.subject.trim().slice(0, 160) : "";
   const telHref = `tel:${settings.phone.replace(/[^+\d]/g, "")}`;
 
   return (

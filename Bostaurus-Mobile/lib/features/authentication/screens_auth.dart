@@ -173,6 +173,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 22),
                       TextFormField(
                         controller: _email,
+                        maxLength: 254,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.next,
@@ -180,10 +181,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           labelText: 'Email address',
                           prefixIcon: Icon(Icons.email_outlined),
                         ),
-                        validator: (value) =>
-                            _emailPattern.hasMatch((value ?? '').trim())
-                            ? null
-                            : 'Enter a valid email address.',
+                        validator: (value) {
+                          final trimmed = (value ?? '').trim();
+                          return trimmed.length <= 254 &&
+                                  _emailPattern.hasMatch(trimmed)
+                              ? null
+                              : 'Enter a valid email address.';
+                        },
                       ),
                       const SizedBox(height: 14),
                       TextFormField(
@@ -338,8 +342,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   labelText: 'Full name',
                   prefixIcon: Icon(Icons.person_outline),
                 ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Enter your full name.'
+                validator: (value) => (value ?? '').trim().length < 2
+                    ? 'Enter your full name (at least 2 characters).'
                     : null,
               ),
               const SizedBox(height: 14),
@@ -352,10 +356,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   labelText: 'Email address',
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
-                validator: (value) =>
-                    _emailPattern.hasMatch((value ?? '').trim())
-                    ? null
-                    : 'Enter a valid email address.',
+                validator: (value) {
+                  final trimmed = (value ?? '').trim();
+                  return trimmed.length <= 254 && _emailPattern.hasMatch(trimmed)
+                      ? null
+                      : 'Enter a valid email address.';
+                },
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -503,6 +509,7 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   @override
   void dispose() {
@@ -511,12 +518,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_emailPattern.hasMatch(_email.text.trim())) {
-      showError(context, 'Enter a valid customer email address.');
-      return;
-    }
+    if (!_form.currentState!.validate()) return;
     try {
-      await ref.read(authControllerProvider).requestPasswordReset(_email.text);
+      await ref
+          .read(authControllerProvider)
+          .requestPasswordReset(_email.text.trim().toLowerCase());
       if (mounted) context.go('/reset-password');
     } catch (error) {
       if (mounted) showError(context, error);
@@ -532,33 +538,45 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Reset your password',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'This recovery flow is available only for customer accounts.',
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Customer email',
-                    prefixIcon: Icon(Icons.email_outlined),
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Reset your password',
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: auth.busy ? null : _submit,
-                  child: Text(auth.busy ? 'Sending…' : 'Send reset code'),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'This recovery flow is available only for customer accounts.',
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _email,
+                    maxLength: 254,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(
+                      labelText: 'Customer email',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                    validator: (value) {
+                      final trimmed = (value ?? '').trim();
+                      return trimmed.length <= 254 &&
+                              _emailPattern.hasMatch(trimmed)
+                          ? null
+                          : 'Enter a valid customer email address.';
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: auth.busy ? null : _submit,
+                    child: Text(auth.busy ? 'Sending…' : 'Send reset code'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -576,23 +594,26 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+  final _form = GlobalKey<FormState>();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _obscure = true;
   bool _done = false;
   @override
   void dispose() {
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_password.text.length < 12) {
-      showError(context, 'Use at least 12 characters.');
-      return;
-    }
+    if (!_form.currentState!.validate()) return;
     try {
       await ref
           .read(authControllerProvider)
           .resetPassword(widget.token, _password.text);
+      _password.clear();
+      _confirm.clear();
       if (mounted) setState(() => _done = true);
     } catch (error) {
       if (mounted) showError(context, error);
@@ -616,32 +637,61 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     action: 'Sign in',
                     onAction: () => context.go('/login'),
                   )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Choose a new password',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: 20),
-                      TextField(
-                        controller: _password,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'New password',
-                          helperText: 'At least 12 characters.',
-                          prefixIcon: Icon(Icons.lock_outline),
+                : Form(
+                    key: _form,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Choose a new password',
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: auth.busy ? null : _submit,
-                        child: Text(
-                          auth.busy ? 'Updating…' : 'Update password',
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _obscure,
+                          autofillHints: const [AutofillHints.newPassword],
+                          decoration: InputDecoration(
+                            labelText: 'New password',
+                            helperText:
+                                'At least 12 characters; at most 72 UTF-8 bytes.',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          validator: (value) =>
+                              customerPasswordError(value ?? ''),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _confirm,
+                          obscureText: _obscure,
+                          autofillHints: const [AutofillHints.newPassword],
+                          decoration: const InputDecoration(
+                            labelText: 'Confirm new password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                          validator: (value) => value == _password.text
+                              ? null
+                              : 'Passwords do not match.',
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: auth.busy ? null : _submit,
+                          child: Text(
+                            auth.busy ? 'Updating…' : 'Update password',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
           ),
         ),
