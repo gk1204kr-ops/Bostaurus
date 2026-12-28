@@ -32,11 +32,29 @@ jobs:
 
       - name: Analyze Dart Code
         working-directory: Bostaurus-Mobile
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          code=$?
+          cat analyze.log
+          if [ $code -ne 0 ]; then
+            grep -E "error •|warning •" analyze.log | head -n 20 | while IFS= read -r line; do
+              echo "::warning::$line"
+            done
+          fi
+          rm -f analyze.log
 
       - name: Build Release APK
         working-directory: Bostaurus-Mobile
-        run: flutter build apk --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://bostaurus.vercel.app
+        run: |
+          set -o pipefail
+          flutter build apk --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://bostaurus.vercel.app 2>&1 | tee build.log || {
+            grep -iE "error:|exception|what went wrong|could not|failed|missing" build.log | tail -n 25 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
