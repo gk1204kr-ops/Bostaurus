@@ -1,11 +1,18 @@
-import type { Metadata } from "next";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "FAQs",
-  description: "Frequently asked questions about booking tests, sample collection, and reports.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "faq",
+    "FAQs",
+    "Frequently asked questions about booking tests, sample collection, and reports.",
+    "/faq",
+  );
+}
 
 export default async function FaqPage() {
   const cms = await fetchPublicCms();
@@ -32,6 +39,7 @@ export default async function FaqPage() {
           {cms.faqs.length === 0 && <p>No FAQs published yet.</p>}
         </div>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.faq} />
     </main>
   );
 }

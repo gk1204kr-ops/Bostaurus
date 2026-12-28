@@ -1,13 +1,20 @@
-import type { Metadata } from "next";
 import Image from "next/image";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { Icon, type IconName } from "@/components/icon";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "About Us",
-  description: "Learn about Bostaurus Lab, our laboratory workflow, mission, and vision.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "about",
+    "About Us",
+    "Learn about Bostaurus Lab, our laboratory workflow, mission, and vision.",
+    "/about",
+  );
+}
 
 export default async function AboutPage() {
   const cms = await fetchPublicCms();
@@ -68,6 +75,7 @@ export default async function AboutPage() {
           </div>
         )}
       </section>
+      <DynamicPageSections sections={cms.pageSections?.about} />
     </main>
   );
 }

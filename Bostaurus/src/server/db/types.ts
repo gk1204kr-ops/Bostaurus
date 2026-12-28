@@ -95,7 +95,10 @@ export interface RolePermissionRecord {
 export interface RoleRecord {
   id: string;
   code: string;
+  name?: string | null;
+  description?: string | null;
   isSystem: boolean;
+  isCustom?: boolean;
   isActive: boolean;
   users: UserRoleRecord[];
   permissions: RolePermissionRecord[];
@@ -230,6 +233,7 @@ export interface UserRecord {
   isActive: boolean;
   failedAttempts: number;
   lockedUntil: Date | null;
+  customPermissions?: string[];
   createdAt: Date;
   updatedAt: Date;
   roles: UserRoleRecord[];
@@ -913,6 +917,52 @@ export interface CmsEnquiryRecord {
   createdAt: Date;
   updatedAt: Date;
 }
+export interface CmsPageConfigRecord {
+  pageKey: string;
+  label: string;
+  routePath: string;
+  metaTitle: string;
+  metaDescription: string;
+  canonicalPath: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImageUrl: string | null;
+  keywords: string | null;
+  noIndex: boolean;
+  updatedByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export interface CmsPageSectionRecord {
+  id: string;
+  pageKey: string;
+  sectionType:
+    | "TITLE_IMAGE"
+    | "TITLE_DESC_IMAGE"
+    | "BANNER_CTA"
+    | "IMAGE_GALLERY"
+    | "SERVICE_CARDS"
+    | "FEATURE_GRID"
+    | "TEXT_IMAGE_SPLIT"
+    | "CUSTOM_CONTENT";
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  layoutVariant: string | null;
+  items: unknown;
+  status: "DRAFT" | "PUBLISHED";
+  isEnabled: boolean;
+  displayOrder: number;
+  publishedSnapshot: unknown;
+  publishedAt: Date | null;
+  updatedByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 // Compatibility namespace so existing service modules keep full type safety
 export const Prisma = {
@@ -1041,6 +1091,8 @@ export interface DbClient {
   cmsCertification: ModelDelegate<CmsCertificationRecord>;
   cmsFaq: ModelDelegate<CmsFaqRecord>;
   cmsEnquiry: ModelDelegate<CmsEnquiryRecord>;
+  cmsPageConfig: ModelDelegate<CmsPageConfigRecord>;
+  cmsPageSection: ModelDelegate<CmsPageSectionRecord>;
   $transaction<T>(fn: (tx: DbClient) => Promise<T>, options?: Record<string, unknown>): Promise<T>;
   $transaction<T extends readonly Promise<unknown>[]>(
     queries: [...T],

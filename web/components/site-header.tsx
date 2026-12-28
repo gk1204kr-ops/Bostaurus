@@ -8,14 +8,23 @@ import { Icon } from "./icon";
 import type { CmsSiteSettings } from "@/lib/cms";
 import { readBasket, subscribeBasket } from "@/lib/portal";
 
-const links = [
+const desktopLinks = [
   ["/", "Home"],
+  ["/about", "About Us"],
+  ["/services", "Services"],
+  ["/packages", "Packages"],
+  ["/portal/bookings", "My Bookings"],
+  ["/contact", "Contact Us"],
+] as const;
+
+const mobileLinks = [
+  ["/", "Home"],
+  ["/about", "About Us"],
   ["/services", "Services"],
   ["/packages", "Packages"],
   ["/serviceability", "Serviceability"],
   ["/portal/bookings", "My Bookings"],
   ["/portal/reports", "Reports"],
-  ["/about", "About Us"],
   ["/contact", "Contact Us"],
 ] as const;
 
@@ -45,7 +54,7 @@ export function SiteHeader({ settings }: { settings: CmsSiteSettings }) {
           </span>
         </Link>
         <nav className="main-nav" aria-label="Main navigation">
-          {links.map(([href, label]) => (
+          {desktopLinks.map(([href, label]) => (
             <Link
               key={href}
               className={pathname === href ? "active" : ""}
@@ -69,7 +78,7 @@ export function SiteHeader({ settings }: { settings: CmsSiteSettings }) {
             <Icon name="menu" />
           </summary>
           <nav aria-label="Mobile navigation">
-            {links.map(([href, label]) => (
+            {mobileLinks.map(([href, label]) => (
               <Link
                 key={href}
                 aria-current={pathname === href ? "page" : undefined}

@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { ResourceTabs } from "@/components/resource-tabs";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Resources & Downloads",
-  description: "Sampling guides, checklists, and downloadable resources from Bostaurus Lab.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "resources",
+    "Resources & Downloads",
+    "Sampling guides, checklists, and downloadable resources from Bostaurus Lab.",
+    "/resources",
+  );
+}
 
 export default async function ResourcesPage() {
   const cms = await fetchPublicCms();
@@ -25,6 +32,7 @@ export default async function ResourcesPage() {
       <section className="content-section shell">
         <ResourceTabs news={cms.newsArticles} resources={cms.resources} defaultTab="Resources" />
       </section>
+      <DynamicPageSections sections={cms.pageSections?.resources} />
     </main>
   );
 }

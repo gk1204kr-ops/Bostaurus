@@ -2,6 +2,11 @@ import Link from "next/link";
 
 const CMS_NAV_ITEMS = [
   {
+    href: "/admin/cms/builder",
+    label: "0. Page Builder & SEO",
+    hint: "Tab-by-tab Home, About, Services & Contact section builder + SEO",
+  },
+  {
     href: "/admin/cms",
     label: "1. Site, Hero & Page Banners",
     hint: "Logo, homepage hero, contact details, legal text & page headers",

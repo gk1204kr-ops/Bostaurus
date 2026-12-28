@@ -2,11 +2,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Icon, type IconName } from "@/components/icon";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { HomeCataloguePreview } from "@/components/home-catalogue-preview";
 import { ServiceIcon } from "@/components/service-icon";
 import { testingServices, type ServiceKey } from "@/components/service-catalogue";
 import { TrackSampleCard } from "@/components/track-sample-card";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
+
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "home",
+    "Bostaurus Lab | Agricultural Laboratory Testing",
+    "Agricultural laboratory testing for animal feed, soil, water, plants and more with digital pickup tracking and verified reports.",
+    "/",
+  );
+}
 
 const allowedIcons = new Set<string>([
   "arrow",
@@ -261,6 +274,7 @@ export default async function HomePage() {
           <Link href={latestPost ? `/blog/${latestPost.slug}` : "/blog"}>Read More</Link>
         </article>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.home} />
     </main>
   );
 }

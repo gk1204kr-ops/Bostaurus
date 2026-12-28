@@ -8,10 +8,14 @@ import type { PermissionCode } from "@/contracts/access";
 import { parseInput } from "@/server/api/validation";
 import {
   activeSchema,
+  adminResetPasswordSchema,
   assignmentSchema,
+  createCustomRoleSchema,
   createStaffSchema,
   profileSchema,
   roleSchema,
+  updateRolePermissionsSchema,
+  userPermissionsSchema,
   zoneAssignmentsSchema,
   zoneSchema,
 } from "./schemas";
@@ -140,13 +144,16 @@ export async function createStaff(
     async (tx) => {
       authorize(await loadAccess(tx, actorId), "STAFF:ASSIGN_ROLE");
       const role = await tx.role.findUnique({ where: { code: input.role } });
-      if (!role?.isActive || !role.isSystem) throw new AppError("VALIDATION_ERROR");
+      if (!role?.isActive || (!role.isSystem && !role.isCustom))
+        throw new AppError("VALIDATION_ERROR");
       const user = await tx.user.create({
         data: {
           name: input.name,
           email: input.email,
           passwordHash,
           isStaff: true,
+          customPermissions:
+            input.customPermissions && input.role !== "SUPER_ADMIN" ? input.customPermissions : [],
           roles: { create: { roleId: role.id } },
         },
         include: staffInclude,
@@ -236,7 +243,8 @@ export async function assignRole(
       if (id === actorId) throw new AppError("FORBIDDEN");
       if (input.role !== "SUPER_ADMIN") await protectLastSuper(tx, id);
       const role = await tx.role.findUnique({ where: { code: input.role } });
-      if (!role?.isSystem || !role.isActive) throw new AppError("VALIDATION_ERROR");
+      if ((!role?.isSystem && !role?.isCustom) || !role.isActive)
+        throw new AppError("VALIDATION_ERROR");
       await tx.userRole.deleteMany({ where: { userId: id } });
       await tx.userRole.create({ data: { userId: id, roleId: role.id } });
       if (input.role === "SUPER_ADMIN") {
@@ -244,6 +252,189 @@ export async function assignRole(
       }
       await revokeStaffSessions(tx, id);
       return staffDto(await targetStaff(tx, id));
+    },
+  );
+}
+export async function listRolesDetailed(db: PrismaClient, actorId: string) {
+  authorize(await loadAccess(db, actorId), "ROLE:VIEW");
+  const rows = await db.role.findMany({
+    where: { OR: [{ isSystem: true }, { isCustom: true }] },
+    include: { permissions: { include: { permission: true } } },
+    orderBy: [{ isSystem: "desc" }, { code: "asc" }],
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name ?? r.code,
+    description: r.description ?? null,
+    isSystem: r.isSystem,
+    isCustom: Boolean(r.isCustom),
+    isActive: r.isActive,
+    permissions: r.permissions.map((rp) => rp.permission.code),
+  }));
+}
+export async function createCustomRole(
+  db: PrismaClient,
+  actorId: string,
+  raw: unknown,
+  requestId: string,
+) {
+  const input = parseInput(createCustomRoleSchema, raw);
+  return mutation(
+    db,
+    actorId,
+    "ROLE:MANAGE",
+    "CUSTOM_ROLE_CREATED",
+    "Role",
+    undefined,
+    requestId,
+    async (tx) => {
+      await tx.permission.createMany({
+        data: input.permissions.map((code) => ({ code })),
+        skipDuplicates: true,
+      });
+      const perms = await tx.permission.findMany({
+        where: { code: { in: input.permissions } },
+      });
+      const created = await tx.role.create({
+        data: {
+          code: input.code,
+          name: input.name,
+          description: input.description ?? null,
+          isSystem: false,
+          isCustom: true,
+          isActive: true,
+        },
+      });
+      if (perms.length > 0) {
+        await tx.rolePermission.createMany({
+          data: perms.map((p) => ({ roleId: created.id, permissionId: p.id })),
+          skipDuplicates: true,
+        });
+      }
+      return {
+        id: created.id,
+        code: created.code,
+        name: created.name,
+        description: created.description,
+        isSystem: false,
+        isCustom: true,
+        isActive: true,
+        permissions: input.permissions,
+      };
+    },
+  );
+}
+export async function updateRolePermissions(
+  db: PrismaClient,
+  actorId: string,
+  roleId: string,
+  raw: unknown,
+  requestId: string,
+) {
+  const input = parseInput(updateRolePermissionsSchema, raw);
+  return mutation(
+    db,
+    actorId,
+    "ROLE:MANAGE",
+    "ROLE_PERMISSIONS_UPDATED",
+    "Role",
+    roleId,
+    requestId,
+    async (tx) => {
+      const existing = await tx.role.findUnique({ where: { id: roleId } });
+      if (!existing || (!existing.isSystem && !existing.isCustom)) throw new AppError("NOT_FOUND");
+      if (existing.code === "SUPER_ADMIN") throw new AppError("CONFLICT");
+      await tx.permission.createMany({
+        data: input.permissions.map((code) => ({ code })),
+        skipDuplicates: true,
+      });
+      const perms = await tx.permission.findMany({
+        where: { code: { in: input.permissions } },
+      });
+      if (input.name !== undefined || input.description !== undefined || input.isActive !== undefined) {
+        await tx.role.update({
+          where: { id: roleId },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.description !== undefined ? { description: input.description } : {}),
+            ...(input.isActive !== undefined && !existing.isSystem
+              ? { isActive: input.isActive }
+              : {}),
+          },
+        });
+      }
+      await tx.rolePermission.deleteMany({ where: { roleId } });
+      if (perms.length > 0) {
+        await tx.rolePermission.createMany({
+          data: perms.map((p) => ({ roleId, permissionId: p.id })),
+          skipDuplicates: true,
+        });
+      }
+      const userRoles = await tx.userRole.findMany({
+        where: { roleId },
+        select: { userId: true },
+      });
+      for (const ur of userRoles) {
+        await revokeStaffSessions(tx, ur.userId);
+      }
+      return { id: roleId, code: existing.code, permissions: input.permissions };
+    },
+  );
+}
+export async function setUserPermissions(
+  db: PrismaClient,
+  actorId: string,
+  id: string,
+  raw: unknown,
+  requestId: string,
+) {
+  const input = parseInput(userPermissionsSchema, raw);
+  return mutation(
+    db,
+    actorId,
+    "STAFF:ASSIGN_ROLE",
+    "STAFF_PERMISSIONS_UPDATED",
+    "User",
+    id,
+    requestId,
+    async (tx) => {
+      await targetStaff(tx, id);
+      const updated = await tx.user.update({
+        where: { id },
+        data: { customPermissions: [...new Set(input.permissions)] },
+        include: staffInclude,
+      });
+      await revokeStaffSessions(tx, id);
+      return staffDto(updated);
+    },
+  );
+}
+export async function adminResetStaffPassword(
+  db: PrismaClient,
+  actorId: string,
+  id: string,
+  raw: unknown,
+  requestId: string,
+) {
+  const input = parseInput(adminResetPasswordSchema, raw);
+  const passwordHash = await hashPassword(input.password);
+  return mutation(
+    db,
+    actorId,
+    "STAFF:PASSWORD_RESET",
+    "STAFF_PASSWORD_RESET",
+    "User",
+    id,
+    requestId,
+    async (tx) => {
+      await targetStaff(tx, id);
+      await tx.user.update({
+        where: { id },
+        data: { passwordHash, failedAttempts: 0, lockedUntil: null },
+      });
+      await revokeStaffSessions(tx, id);
+      return { id, reset: true };
     },
   );
 }

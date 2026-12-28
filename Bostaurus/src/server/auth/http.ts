@@ -39,6 +39,16 @@ export async function requirePageAccess(permission: PermissionCode) {
   }
   return actor;
 }
+export async function requireAnyCmsPageAccess() {
+  const actor = await currentAccess();
+  if (!actor) redirect("/login");
+  const allowed =
+    actor.isActive &&
+    (actor.roles.includes("SUPER_ADMIN") ||
+      actor.permissions.some((p) => p.startsWith("CMS:")));
+  if (!allowed) notFound();
+  return actor;
+}
 export function protectedRoute(
   route: string,
   permission: PermissionCode,
@@ -54,6 +64,23 @@ export function protectedRoute(
       : await authenticateToken(db, nextRequest.cookies.get(sessionCookie)?.value);
     authorize(actor, permission);
     if (!actor) throw new AppError("AUTHENTICATION_REQUIRED");
+    return handler(nextRequest, actor, requestId);
+  });
+}
+export function protectedCmsRoute(
+  route: string,
+  handler: (request: NextRequest, actor: AccessDto, requestId: string) => Promise<NextResponse>,
+) {
+  return withApiHandler(route, async (request, requestId) => {
+    const nextRequest = request as NextRequest;
+    const bearer = request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !bearer) assertSameOrigin(request);
+    const db = getPrisma();
+    const actor = bearer
+      ? await authenticateMobileStaffToken(db, bearer)
+      : await authenticateToken(db, nextRequest.cookies.get(sessionCookie)?.value);
+    if (!actor) throw new AppError("AUTHENTICATION_REQUIRED");
+    if (!actor.isActive) throw new AppError("FORBIDDEN");
     return handler(nextRequest, actor, requestId);
   });
 }

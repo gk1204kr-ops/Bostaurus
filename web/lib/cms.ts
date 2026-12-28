@@ -187,6 +187,54 @@ export interface PublicPackageItem {
   currentPrice: { amount: string; currency: string } | null;
 }
 
+export interface CmsPageConfig {
+  pageKey: string;
+  label: string;
+  routePath: string;
+  metaTitle: string;
+  metaDescription: string;
+  canonicalPath: string | null;
+  ogTitle: string | null;
+  ogDescription: string | null;
+  ogImageUrl: string | null;
+  keywords: string | null;
+  noIndex: boolean;
+}
+
+export interface CmsPublishedSectionItem {
+  title: string;
+  description: string;
+  imageUrl: string;
+  imageAlt: string;
+  badge: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
+
+export interface CmsPublishedSection {
+  id: string;
+  pageKey: string;
+  displayOrder: number;
+  sectionType:
+    | "TITLE_IMAGE"
+    | "TITLE_DESC_IMAGE"
+    | "BANNER_CTA"
+    | "IMAGE_GALLERY"
+    | "SERVICE_CARDS"
+    | "FEATURE_GRID"
+    | "TEXT_IMAGE_SPLIT"
+    | "CUSTOM_CONTENT";
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  layoutVariant: string | null;
+  items: CmsPublishedSectionItem[];
+}
+
 export interface CmsBundle {
   settings: CmsSiteSettings;
   banners: CmsBanner[];
@@ -202,6 +250,8 @@ export interface CmsBundle {
     tests: PublicTestItem[];
     packages: PublicPackageItem[];
   };
+  pageConfigs?: Record<string, CmsPageConfig>;
+  pageSections?: Record<string, CmsPublishedSection[]>;
 }
 
 export function getPlatformBaseUrl() {
@@ -277,6 +327,8 @@ const FALLBACK_BUNDLE: CmsBundle = {
   certifications: [],
   faqs: [],
   catalogue: { categories: [], tests: [], packages: [] },
+  pageConfigs: {},
+  pageSections: {},
 };
 
 export async function fetchPublicCms(): Promise<CmsBundle> {

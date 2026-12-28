@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
 import Image from "next/image";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Sectors We Serve",
-  description: "Agricultural, dairy, livestock, feed, and processing sectors supported by Bostaurus Lab.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "sectors",
+    "Sectors We Serve",
+    "Agricultural, dairy, livestock, feed, and processing sectors supported by Bostaurus Lab.",
+    "/sectors",
+  );
+}
 
 export default async function SectorsPage() {
   const cms = await fetchPublicCms();
@@ -40,6 +47,7 @@ export default async function SectorsPage() {
           ))}
         </div>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.sectors} />
     </main>
   );
 }

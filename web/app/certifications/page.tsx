@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
 import { CertificationsTabs } from "@/components/certifications-tabs";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Certifications",
-  description: "Quality management, testing standards, and verified reporting at Bostaurus Lab.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "certifications",
+    "Certifications",
+    "Quality management, testing standards, and verified reporting at Bostaurus Lab.",
+    "/certifications",
+  );
+}
 
 export default async function CertificationsPage() {
   const cms = await fetchPublicCms();
@@ -22,6 +29,7 @@ export default async function CertificationsPage() {
       <section className="content-section shell">
         <CertificationsTabs items={cms.certifications} />
       </section>
+      <DynamicPageSections sections={cms.pageSections?.certifications} />
     </main>
   );
 }

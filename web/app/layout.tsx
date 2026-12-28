@@ -2,13 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { fetchPublicCms } from "@/lib/cms";
+import { getSiteOrigin } from "@/lib/seo";
 import "./globals.css";
 import "./home.css";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3001"),
+  metadataBase: new URL(getSiteOrigin()),
   title: {
     default: "Bostaurus Lab | Agricultural Laboratory Testing",
     template: "%s | Bostaurus Lab",
@@ -40,9 +41,27 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const cms = await fetchPublicCms();
+  const origin = getSiteOrigin();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: cms.settings.brandName || "Bostaurus Lab",
+    url: origin,
+    logo: `${origin}/brand/bostaurus-mark.png`,
+    telephone: cms.settings.phone,
+    email: cms.settings.email,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: cms.settings.address,
+    },
+  };
   return (
     <html lang="en">
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <SiteHeader settings={cms.settings} />
         {children}
         <SiteFooter settings={cms.settings} />

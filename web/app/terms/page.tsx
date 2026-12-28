@@ -1,13 +1,22 @@
-import type { Metadata } from "next";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "terms",
+    "Terms & Conditions",
+    "Service terms governing bookings, sample logistics, and laboratory reporting.",
+    "/terms",
+  );
+}
 
 export default async function TermsPage() {
-  const { settings } = await fetchPublicCms();
+  const cms = await fetchPublicCms();
+  const { settings } = cms;
   return (
     <main>
       <PageBanner
@@ -23,6 +32,7 @@ export default async function TermsPage() {
           ))}
         </div>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.terms} />
     </main>
   );
 }

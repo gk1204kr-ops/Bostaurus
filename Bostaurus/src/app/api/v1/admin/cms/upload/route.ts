@@ -1,13 +1,14 @@
 import { apiSuccess } from "@/server/api/response";
-import { protectedRoute } from "@/server/auth/http";
+import { protectedCmsRoute } from "@/server/auth/http";
 import { AppError } from "@/server/api/errors";
+import { authorizeCms } from "@/server/authorization/policy";
 import { uploadCmsImage } from "@/server/modules/cms/upload";
 import { catalogueImageMaxBytes } from "@/contracts/catalogue-image";
 
-export const POST = protectedRoute(
+export const POST = protectedCmsRoute(
   "/api/v1/admin/cms/upload",
-  "CMS:MANAGE",
-  async (request) => {
+  async (request, actor) => {
+    authorizeCms(actor, null, "CMS:IMAGE_UPLOAD");
     if (Number(request.headers.get("content-length")) > catalogueImageMaxBytes + 65536) {
       throw new AppError("VALIDATION_ERROR", { image: ["Choose an image up to 3 MB."] });
     }

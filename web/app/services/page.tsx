@@ -1,17 +1,24 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Catalogue } from "@/components/catalogue";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { Icon } from "@/components/icon";
 import { PageBanner } from "@/components/page-banner";
 import { ServiceIcon } from "@/components/service-icon";
 import { type ServiceKey } from "@/components/service-catalogue";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Services",
-  description: "Explore Bostaurus Lab commercial tests, bundled packages, and turnaround times.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "services",
+    "Services",
+    "Explore Bostaurus Lab commercial tests, bundled packages, and turnaround times.",
+    "/services",
+  );
+}
 
 function mapIcon(text: string): ServiceKey {
   const s = text.toLowerCase();
@@ -127,6 +134,7 @@ export default async function ServicesPage({
           </Link>
         </article>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.services} />
     </main>
   );
 }

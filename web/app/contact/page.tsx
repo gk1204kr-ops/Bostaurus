@@ -1,13 +1,20 @@
-import type { Metadata } from "next";
+import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { Icon } from "@/components/icon";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description: "Reach the Bostaurus Lab coordination team for bookings, logistics, and custom testing.",
-};
+export async function generateMetadata() {
+  const cms = await fetchPublicCms();
+  return buildPageMetadata(
+    cms,
+    "contact",
+    "Contact Us",
+    "Reach the Bostaurus Lab coordination team for bookings, logistics, and custom testing.",
+    "/contact",
+  );
+}
 
 export default async function ContactPage({
   searchParams,
@@ -70,6 +77,7 @@ export default async function ContactPage({
           <EnquiryForm platformUrl={settings.platformUrl} defaultSubject={defaultSubject} />
         </div>
       </section>
+      <DynamicPageSections sections={cms.pageSections?.contact} />
     </main>
   );
 }

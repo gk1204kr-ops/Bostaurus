@@ -7,16 +7,29 @@ export const staffInclude = {
   roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
   zones: { include: { zone: true } },
 } satisfies Prisma.UserInclude;
+
 type StaffRecord = Prisma.UserGetPayload<{ include: typeof staffInclude }>;
+
+function isAllowedRole(role: { code: string; isActive: boolean; isSystem: boolean; isCustom?: boolean }) {
+  if (!role.isActive) return false;
+  if (role.isCustom) return true;
+  return role.isSystem && staffRoles.some((code) => code === role.code);
+}
+
+function validCustomPermissions(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const validSet = new Set<string>(allPermissions);
+  return [...new Set(list.filter((item): item is string => typeof item === "string" && validSet.has(item)))];
+}
+
 export function staffDto(user: StaffRecord): StaffDto {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     isActive: user.isActive,
-    roles: user.roles
-      .filter(({ role }) => role.isActive && staffRoles.some((code) => code === role.code))
-      .map(({ role }) => role.code),
+    roles: user.roles.filter(({ role }) => isAllowedRole(role)).map(({ role }) => role.code),
+    customPermissions: validCustomPermissions(user.customPermissions),
     zones: user.zones
       .filter((assignment) => assignment.isActive)
       .map(({ zone }) => ({
@@ -27,6 +40,7 @@ export function staffDto(user: StaffRecord): StaffDto {
       })),
   };
 }
+
 export async function loadAccess(
   db: PrismaClient | Prisma.TransactionClient,
   userId: string,
@@ -39,10 +53,13 @@ export async function loadAccess(
       isActive: boolean;
       isStaff: boolean;
       accountType: string;
+      customPermissions?: string[];
       userRoles: Array<{
         role: {
           code: string;
           isActive: boolean;
+          isSystem?: boolean;
+          isCustom?: boolean;
         };
         rolePermissions: Array<{ permission: { code: string } }>;
       }>;
@@ -99,10 +116,15 @@ export async function loadAccess(
 
     const user = rows[0];
     if (!user) return null;
-    const activeRoles = user.userRoles
-      .map((r) => r.role)
-      .filter((role) => role.isActive && staffRoles.some((code) => code === role.code))
-      .map((role) => role.code as AccessDto["roles"][number]);
+    const activeRoleEntries = user.userRoles.filter(({ role }) =>
+      isAllowedRole({
+        code: role.code,
+        isActive: role.isActive,
+        isSystem: role.isSystem ?? true,
+        isCustom: role.isCustom ?? false,
+      }),
+    );
+    const activeRoles = activeRoleEntries.map((entry) => entry.role.code);
     if (!activeRoles.length) return null;
 
     const globalZoneAccess = activeRoles.includes("SUPER_ADMIN");
@@ -121,9 +143,12 @@ export async function loadAccess(
           orderBy: { name: "asc" },
         })
       : assignedZones;
-    const rolePermissions = user.userRoles
-      .filter(({ role }) => role.isActive && activeRoles.some((code) => code === role.code))
-      .flatMap((entry) => (entry.rolePermissions ?? []).map(({ permission }) => permission.code));
+    const rolePermissions = activeRoleEntries.flatMap((entry) =>
+      (entry.rolePermissions ?? []).map(({ permission }) => permission.code),
+    );
+    const customPerms = validCustomPermissions(user.customPermissions);
+    const hasCustomGrant =
+      activeRoleEntries.some((entry) => Boolean(entry.role.isCustom)) || customPerms.length > 0;
 
     return {
       id: user._id,
@@ -131,11 +156,14 @@ export async function loadAccess(
       name: user.name,
       isActive: user.isActive,
       roles: activeRoles,
+      customPermissions: customPerms,
       zones,
       globalZoneAccess,
+      hasCustomGrant,
       permissions: [
         ...new Set([
           ...rolePermissions,
+          ...customPerms,
           ...(globalZoneAccess ? allPermissions : []),
         ]),
       ],
@@ -154,15 +182,22 @@ export async function loadAccess(
         orderBy: { name: "asc" },
       })
     : dto.zones.filter((zone) => zone.isActive);
+  const activeRoleEntries = user.roles.filter(({ role }) => isAllowedRole(role));
+  const customPerms = validCustomPermissions(user.customPermissions);
+  const hasCustomGrant =
+    activeRoleEntries.some(({ role }) => Boolean(role.isCustom)) || customPerms.length > 0;
+
   return {
     ...dto,
     zones,
     globalZoneAccess,
+    hasCustomGrant,
     permissions: [
       ...new Set([
-        ...user.roles
-          .filter(({ role }) => role.isActive && dto.roles.includes(role.code))
-          .flatMap(({ role }) => role.permissions.map(({ permission }) => permission.code)),
+        ...activeRoleEntries.flatMap(({ role }) =>
+          role.permissions.map(({ permission }) => permission.code),
+        ),
+        ...customPerms,
         ...(globalZoneAccess ? allPermissions : []),
       ]),
     ],

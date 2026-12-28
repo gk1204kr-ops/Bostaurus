@@ -6,6 +6,7 @@ import { parseInput } from "@/server/api/validation";
 import { authorize } from "@/server/authorization/policy";
 import { loadAccess } from "@/server/auth/access";
 import { listPackages, listTests } from "@/server/modules/catalogue/service";
+import { getPublicPageCmsData } from "./page-service";
 import {
   DEFAULT_BANNERS,
   DEFAULT_BLOG_POSTS,
@@ -282,7 +283,7 @@ export async function getPublicCmsBundle(db: DbClient, surface?: string) {
       : surface === "WEB"
         ? { isActive: true, targetSurface: { in: ["WEB", "BOTH"] } }
         : { isActive: true };
-  const [settings, banners, sections, sectors, blogPosts, newsArticles, resources, certifications, faqs, categories, tests, packages] =
+  const [settings, banners, sections, sectors, blogPosts, newsArticles, resources, certifications, faqs, categories, tests, packages, pageCms] =
     await Promise.all([
       db.cmsSiteSettings.findUniqueOrThrow({ where: { id: "default" } }),
       db.cmsBanner.findMany({ where: surfaceFilter, orderBy: [{ displayOrder: "asc" }] }),
@@ -296,6 +297,7 @@ export async function getPublicCmsBundle(db: DbClient, surface?: string) {
       db.testCategory.findMany({ where: { isActive: true }, orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       listTests(db, null, {}, true),
       listPackages(db, null, {}, true),
+      getPublicPageCmsData(db),
     ]);
 
   return {
@@ -309,6 +311,8 @@ export async function getPublicCmsBundle(db: DbClient, surface?: string) {
     certifications,
     faqs,
     catalogue: { categories, tests, packages },
+    pageConfigs: pageCms.pageConfigs,
+    pageSections: pageCms.pageSections,
   };
 }
 
