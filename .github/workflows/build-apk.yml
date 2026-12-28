@@ -1,4 +1,3 @@
-
 name: Build Bostaurus APK
 
 on:
@@ -19,20 +18,25 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Install Dependencies
         working-directory: Bostaurus-Mobile
         run: flutter pub get
 
+      - name: Analyze Dart Code
+        working-directory: Bostaurus-Mobile
+        run: flutter analyze --no-fatal-infos
+
       - name: Build Release APK
         working-directory: Bostaurus-Mobile
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://bostaurus.vercel.app
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

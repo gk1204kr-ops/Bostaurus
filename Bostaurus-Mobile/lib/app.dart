@@ -873,9 +873,12 @@ class StateMessage extends StatelessWidget {
   );
 }
 
+String errorMessage(Object error) => error is ApiException
+    ? error.message
+    : 'Something went wrong. Please try again.';
+
 void showError(BuildContext context, Object error) {
-  final message = error is ApiException
-      ? error.message
-      : 'Something went wrong. Please try again.';
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(errorMessage(error))),
+  );
 }

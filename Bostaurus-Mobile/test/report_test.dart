@@ -66,6 +66,16 @@ class FakeReportRepository implements ReportRepository {
     downloads++;
     return '/private/$reportNumber-v$version.pdf';
   }
+
+  @override
+  Future<String> downloadOnly(
+    String id,
+    String reportNumber,
+    int version,
+  ) async {
+    downloads++;
+    return 'Downloads/$reportNumber-v$version.pdf';
+  }
 }
 
 ProviderContainer reportContainer(FakeReportRepository reports) =>
