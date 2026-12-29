@@ -28,15 +28,18 @@ export const bookingStatusSchema = z.enum([
 export const bookingAddressSnapshotSchema = z.object({
   schemaVersion: z.literal(1),
   label: z.string().nullable().default(null),
+  addressType: z.string().nullable().default(null),
   recipientName: z.string(),
   phone: z.string().nullable().default(null),
   addressLine1: z.string(),
   addressLine2: z.string().nullable().default(null),
   city: z.string(),
+  district: z.string().nullable().default(null),
   state: z.string(),
   postalCode: z.string(),
   country: z.string(),
   landmark: z.string().nullable().default(null),
+  pickupInstructions: z.string().nullable().default(null),
 });
 
 export const bookingDefinitionSnapshotSchema = z.object({

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { fetchPublicCms } from "@/lib/cms";
 import { getSiteOrigin } from "@/lib/seo";
+import { toSlug } from "@/lib/slugs";
 
 export const dynamic = "force-dynamic";
 
@@ -47,5 +48,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...baseEntries, ...blogEntries, ...newsEntries];
+  const categoryEntries: MetadataRoute.Sitemap = (cms.catalogue?.categories ?? []).map((cat) => ({
+    url: `${origin}/services/${encodeURIComponent(toSlug(cat.code || cat.name))}`,
+    lastModified: now,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }));
+
+  const sectorEntries: MetadataRoute.Sitemap = (cms.sectors ?? []).map((sec) => ({
+    url: `${origin}/sectors/${encodeURIComponent(sec.slug || toSlug(sec.title))}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  return [...baseEntries, ...categoryEntries, ...sectorEntries, ...blogEntries, ...newsEntries];
 }

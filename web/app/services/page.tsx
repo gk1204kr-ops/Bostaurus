@@ -8,6 +8,7 @@ import { ServiceIcon } from "@/components/service-icon";
 import { type ServiceKey } from "@/components/service-catalogue";
 import { fetchPublicCms } from "@/lib/cms";
 import { buildPageMetadata } from "@/lib/seo";
+import { toSlug } from "@/lib/slugs";
 
 export async function generateMetadata() {
   const cms = await fetchPublicCms();
@@ -66,7 +67,7 @@ export default async function ServicesPage({
             {cms.catalogue.categories.map((cat) => (
               <Link
                 className={`service-card${initialCategory === cat.code ? " is-selected" : ""}`}
-                href={`/services?category=${encodeURIComponent(cat.code)}#catalogue-browser`}
+                href={`/services/${encodeURIComponent(toSlug(cat.code || cat.name))}`}
                 key={cat.id}
               >
                 <ServiceIcon service={mapIcon(cat.code + " " + cat.name)} />

@@ -71,17 +71,37 @@ export const refreshSchema = z
 export const profileSchema = z
   .object({
     fullName: z.string().trim().min(1).max(160),
-    email: z.string().trim().email().max(254).nullable().optional(),
+    email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+    phone: phone.nullable().optional(),
+    alternatePhone: phone.nullable().optional(),
+    companyName: z.string().trim().max(160).nullable().optional(),
+    customerType: z
+      .enum(["INDIVIDUAL", "FARM", "DAIRY", "FEED_MILL", "AGRIBUSINESS", "COOPERATIVE", "INSTITUTION"])
+      .nullable()
+      .optional(),
+  })
+  .strict();
+export const customerPasswordChangeSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(256),
+    newPassword: z.string().refine(validPassword, {
+      message: "Password must be at least 12 characters and at most 72 UTF-8 bytes.",
+    }),
   })
   .strict();
 export const addressSchema = z
   .object({
     label: z.string().trim().max(80).nullable().optional(),
+    addressType: z
+      .enum(["HOME", "OFFICE", "FARM", "LAB_PICKUP", "OTHER"])
+      .nullable()
+      .optional(),
     recipientName: z.string().trim().min(1).max(160),
     phone: phone.nullable().optional(),
     addressLine1: z.string().trim().min(1).max(240),
     addressLine2: z.string().trim().max(240).nullable().optional(),
     city: z.string().trim().min(1).max(100),
+    district: z.string().trim().max(100).nullable().optional(),
     state: z.string().trim().min(1).max(100),
     postalCode: z
       .string()
@@ -89,6 +109,7 @@ export const addressSchema = z
       .regex(/^\d{6}$/),
     country: z.string().trim().length(2).default("IN"),
     landmark: z.string().trim().max(160).nullable().optional(),
+    pickupInstructions: z.string().trim().max(300).nullable().optional(),
     isDefault: z.boolean().optional(),
   })
   .strict();

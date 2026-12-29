@@ -144,6 +144,9 @@ export interface CustomerProfileRecord {
   userId: string;
   fullName: string;
   email: string | null;
+  alternatePhone?: string | null;
+  companyName?: string | null;
+  customerType?: string | null;
   createdAt: Date;
   updatedAt: Date;
   user: UserRecord;
@@ -152,15 +155,18 @@ export interface AddressRecord {
   id: string;
   userId: string;
   label: string | null;
+  addressType?: string | null;
   recipientName: string;
   phone: string | null;
   addressLine1: string;
   addressLine2: string | null;
   city: string;
+  district?: string | null;
   state: string;
   postalCode: string;
   country: string;
   landmark: string | null;
+  pickupInstructions?: string | null;
   isDefault: boolean;
   isActive: boolean;
   createdAt: Date;

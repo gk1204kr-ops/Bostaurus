@@ -156,32 +156,14 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Website & App CMS",
     items: [
       {
-        label: "Page Builder & SEO",
+        label: "Website Studio (CMS)",
         href: "/admin/cms/builder",
         icon: "cms",
       },
       {
-        label: "Site & Hero",
+        label: "Site Identity & Banners",
         href: "/admin/cms",
-        icon: "cms",
-        permission: "CMS:VIEW",
-      },
-      {
-        label: "Banners & Sections",
-        href: "/admin/cms/content",
         icon: "image",
-        permission: "CMS:VIEW",
-      },
-      {
-        label: "Blog, News & Resources",
-        href: "/admin/cms/editorial",
-        icon: "reports",
-        permission: "CMS:VIEW",
-      },
-      {
-        label: "Sectors, Certs & FAQs",
-        href: "/admin/cms/pages",
-        icon: "globe",
         permission: "CMS:VIEW",
       },
       {

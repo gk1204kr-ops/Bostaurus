@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { fetchPublicCms } from "@/lib/cms";
+import { getServerCustomerSession } from "@/lib/customer-session";
 import { getSiteOrigin } from "@/lib/seo";
 import "./globals.css";
 import "./home.css";
@@ -40,7 +41,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const cms = await fetchPublicCms();
+  const [cms, session] = await Promise.all([fetchPublicCms(), getServerCustomerSession()]);
   const origin = getSiteOrigin();
   const jsonLd = {
     "@context": "https://schema.org",
@@ -62,9 +63,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <SiteHeader settings={cms.settings} />
+        <SiteHeader
+          settings={cms.settings}
+          initialAuthenticated={session.authenticated}
+        />
         {children}
-        <SiteFooter settings={cms.settings} />
+        <SiteFooter settings={cms.settings} authenticated={session.authenticated} />
       </body>
     </html>
   );

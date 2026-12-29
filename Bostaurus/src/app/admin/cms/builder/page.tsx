@@ -35,13 +35,13 @@ export default async function CmsPageBuilderRoute() {
 
   return (
     <div className="page-container">
-      <p className="eyebrow">DYNAMIC WEBSITE CMS &amp; SEO</p>
+      <p className="eyebrow">WEBSITE STUDIO</p>
       <div className="page-title">
         <div>
-          <h1>Page Builder &amp; SEO Manager</h1>
+          <h1>Website Studio &amp; Page Manager</h1>
           <p>
-            Manage dynamic sections, upload validated images, preview drafts, reorder content, and
-            configure per-page SEO metadata across every website page.
+            Select any page on the left to add visual sections, upload images, reorder layouts, or
+            update SEO titles.
           </p>
         </div>
       </div>

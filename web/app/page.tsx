@@ -9,6 +9,7 @@ import { testingServices, type ServiceKey } from "@/components/service-catalogue
 import { TrackSampleCard } from "@/components/track-sample-card";
 import { fetchPublicCms } from "@/lib/cms";
 import { buildPageMetadata } from "@/lib/seo";
+import { toSlug } from "@/lib/slugs";
 
 export async function generateMetadata() {
   const cms = await fetchPublicCms();
@@ -172,7 +173,7 @@ export default async function HomePage() {
           {serviceCategories.map((service) => (
             <Link
               className="service-card"
-              href={`/services?category=${encodeURIComponent(service.code)}#catalogue-browser`}
+              href={`/services/${encodeURIComponent(toSlug(service.code || service.title))}`}
               key={service.code}
             >
               <ServiceIcon service={service.key} />
@@ -224,7 +225,10 @@ export default async function HomePage() {
         </div>
         <div className="home-sector-grid">
           {homeSectors.map((sector) => (
-            <Link href="/sectors" key={sector.id}>
+            <Link
+              href={`/sectors/${encodeURIComponent(sector.slug || toSlug(sector.title))}`}
+              key={sector.id}
+            >
               <span>
                 <Image
                   src={sector.imageUrl || "/images/figma/crop.png"}

@@ -16,11 +16,17 @@ import {
 type SavedAddress = {
   id: string;
   label: string | null;
+  addressType?: string | null;
   recipientName: string;
+  phone?: string | null;
   addressLine1: string;
+  addressLine2?: string | null;
+  landmark?: string | null;
   city: string;
+  district?: string | null;
   state: string;
   postalCode: string;
+  pickupInstructions?: string | null;
   isDefault: boolean;
 };
 
@@ -162,19 +168,61 @@ export default function BasketPage() {
                 </div>
               ) : loggedIn === true ? (
                 <>
-                  <label style={{ display: "grid", gap: 6, marginTop: 12 }}>
+                  <label style={{ display: "grid", gap: 6, marginTop: 8 }}>
                     Sample Pickup / Booking Address
                     {addresses.length > 0 ? (
-                      <select
-                        value={selectedAddressId}
-                        onChange={(e) => setSelectedAddressId(e.target.value)}
-                      >
-                        {addresses.map((addr) => (
-                          <option key={addr.id} value={addr.id}>
-                            {(addr.label || addr.recipientName)} — {addr.city} ({addr.postalCode})
-                          </option>
-                        ))}
-                      </select>
+                      <>
+                        <select
+                          value={selectedAddressId}
+                          onChange={(e) => setSelectedAddressId(e.target.value)}
+                        >
+                          {addresses.map((addr) => (
+                            <option key={addr.id} value={addr.id}>
+                              {(addr.label || addr.recipientName)} — {addr.city} ({addr.postalCode})
+                            </option>
+                          ))}
+                        </select>
+                        {(() => {
+                          const activeAddr = addresses.find((a) => a.id === selectedAddressId);
+                          if (!activeAddr) return null;
+                          return (
+                            <div
+                              style={{
+                                marginTop: 6,
+                                padding: 10,
+                                borderRadius: 10,
+                                background: "#ffffff",
+                                border: "1px solid #e2e8f0",
+                                fontSize: 12.5,
+                                color: "#334155",
+                                fontWeight: 500,
+                              }}
+                            >
+                              <strong>{activeAddr.recipientName}</strong>
+                              {activeAddr.phone ? ` · ${activeAddr.phone}` : ""}
+                              <div>
+                                {activeAddr.addressLine1}
+                                {activeAddr.addressLine2 ? `, ${activeAddr.addressLine2}` : ""}
+                                {activeAddr.landmark ? `, Near ${activeAddr.landmark}` : ""}
+                              </div>
+                              <div>
+                                {[activeAddr.city, activeAddr.district, activeAddr.state]
+                                  .filter(Boolean)
+                                  .join(", ")}{" "}
+                                – {activeAddr.postalCode}
+                              </div>
+                              {activeAddr.pickupInstructions && (
+                                <div style={{ color: "#1565C0", marginTop: 3 }}>
+                                  Note: {activeAddr.pickupInstructions}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                        <Link href="/portal/profile" style={{ fontSize: 12.5, color: "#1565C0", fontWeight: 700 }}>
+                          + Manage or Add Saved Addresses
+                        </Link>
+                      </>
                     ) : (
                       <Link className="outline-button" href="/portal/profile">
                         Add Pickup Address First →
@@ -186,15 +234,16 @@ export default function BasketPage() {
                       {error}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    className="primary-button"
-                    style={{ width: "100%", marginTop: 14 }}
-                    disabled={busy || !selectedAddressId}
-                    onClick={() => void checkout()}
-                  >
-                    {busy ? "Creating Booking…" : "Confirm Booking & Proceed to Payment"}
-                  </button>
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={busy || !selectedAddressId}
+                      onClick={() => void checkout()}
+                    >
+                      {busy ? "Creating Booking…" : "Confirm Booking & Proceed"}
+                    </button>
+                  </div>
                 </>
               ) : (
                 <p>Checking customer session…</p>

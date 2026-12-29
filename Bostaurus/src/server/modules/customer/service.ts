@@ -5,9 +5,11 @@ import { parseInput } from "@/server/api/validation";
 import { authorize } from "@/server/authorization/policy";
 import { loadAccess } from "@/server/auth/access";
 import { createCustomerSession } from "@/server/auth/customer";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import {
   addressSchema,
   addressUpdateSchema,
+  customerPasswordChangeSchema,
   normalizePhone,
   otpRequestSchema,
   otpVerifySchema,
@@ -123,44 +125,114 @@ export async function customerDto(db: PrismaClient | Prisma.TransactionClient, u
     id: user.id,
     loginId: user.loginId,
     phone: user.phone,
+    alternatePhone: user.customerProfile.alternatePhone ?? null,
+    companyName: user.customerProfile.companyName ?? null,
+    customerType: user.customerProfile.customerType ?? null,
     fullName: user.customerProfile.fullName,
     email: user.customerProfile.email,
+    isEmailVerified: Boolean(user.emailVerifiedAt),
     photoUrl: profilePhotoUrl(user.id, user.customerProfile.updatedAt),
   };
 }
 export const getProfile = customerDto;
 export async function updateProfile(db: PrismaClient, userId: string, raw: unknown) {
   const input = parseInput(profileSchema, raw);
+  const nextPhone = input.phone === undefined ? undefined : input.phone ? normalizePhone(input.phone) : null;
+  const nextAltPhone =
+    input.alternatePhone === undefined
+      ? undefined
+      : input.alternatePhone
+        ? normalizePhone(input.alternatePhone)
+        : null;
   try {
     await db.$transaction(
       async (tx) => {
-        await tx.customerProfile.update({ where: { userId }, data: input });
-        await tx.user.update({
+        const existingUser = await tx.user.findUnique({
           where: { id: userId },
-          data: { name: input.fullName, email: input.email },
+          include: { customerProfile: true },
         });
+        if (!existingUser || !existingUser.customerProfile) {
+          throw new AppError("AUTHENTICATION_REQUIRED");
+        }
+        // Protect verified login email identity from unverified modification.
+        const currentLoginEmail = existingUser.email?.trim().toLowerCase() ?? null;
+        const requestedEmail = input.email === undefined ? undefined : input.email;
+        if (
+          existingUser.emailVerifiedAt &&
+          currentLoginEmail &&
+          requestedEmail !== undefined &&
+          requestedEmail !== currentLoginEmail
+        ) {
+          throw new AppError("VALIDATION_ERROR", {
+            email: ["Verified login email cannot be changed silently from profile settings."],
+          });
+        }
+        const profileData: Record<string, unknown> = {
+          fullName: input.fullName,
+          ...(requestedEmail !== undefined ? { email: requestedEmail } : {}),
+          ...(nextAltPhone !== undefined ? { alternatePhone: nextAltPhone } : {}),
+          ...(input.companyName !== undefined
+            ? { companyName: input.companyName?.trim() || null }
+            : {}),
+          ...(input.customerType !== undefined ? { customerType: input.customerType } : {}),
+        };
+        await tx.customerProfile.update({ where: { userId }, data: profileData });
+        const userData: Record<string, unknown> = {
+          name: input.fullName,
+          ...(nextPhone !== undefined ? { phone: nextPhone } : {}),
+          ...(!existingUser.emailVerifiedAt && requestedEmail !== undefined
+            ? { email: requestedEmail }
+            : {}),
+        };
+        await tx.user.update({ where: { id: userId }, data: userData });
       },
       { maxWait: 30000, timeout: 30000 },
     );
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002")
-      throw new AppError("CONFLICT");
+      throw new AppError("CONFLICT", {
+        phone: ["This phone number or email is already associated with another account."],
+      });
     throw error;
   }
   return customerDto(db, userId);
 }
+export async function changeCustomerPassword(db: PrismaClient, userId: string, raw: unknown) {
+  const input = parseInput(customerPasswordChangeSchema, raw);
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || user.accountType !== "CUSTOMER" || !user.isActive) {
+    throw new AppError("AUTHENTICATION_REQUIRED");
+  }
+  if (!user.passwordHash) {
+    throw new AppError("VALIDATION_ERROR", {
+      currentPassword: ["Password login is not enabled for this account. Use OTP or reset password."],
+    });
+  }
+  const ok = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!ok) {
+    throw new AppError("INVALID_CREDENTIALS", {
+      currentPassword: ["Current password is incorrect."],
+    });
+  }
+  const nextHash = await hashPassword(input.newPassword);
+  await db.user.update({ where: { id: userId }, data: { passwordHash: nextHash } });
+  return { updated: true };
+}
 const addressSelect = {
   id: true,
   label: true,
+  addressType: true,
   recipientName: true,
   phone: true,
   addressLine1: true,
   addressLine2: true,
   city: true,
+  district: true,
   state: true,
   postalCode: true,
   country: true,
   landmark: true,
+  pickupInstructions: true,
   isDefault: true,
   createdAt: true,
   updatedAt: true,

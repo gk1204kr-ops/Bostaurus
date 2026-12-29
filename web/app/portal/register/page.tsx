@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { extractPortalError, portalRequest } from "@/lib/portal";
+import { extractPortalError, notifyAuthChanged, portalRequest } from "@/lib/portal";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,6 +15,8 @@ export default function CustomerRegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -88,6 +91,7 @@ export default function CustomerRegisterPage() {
         setError(extractPortalError(res, "Invalid or expired verification code."));
         return;
       }
+      notifyAuthChanged();
       router.push("/portal/bookings");
       router.refresh();
     } catch {
@@ -142,30 +146,52 @@ export default function CustomerRegisterPage() {
             </label>
             <label>
               Password (minimum 12 characters)
-              <input
-                type="password"
-                minLength={12}
-                maxLength={72}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="password-field-wrap">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  minLength={12}
+                  maxLength={72}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              </div>
             </label>
             <label>
               Confirm Password
-              <input
-                type="password"
-                minLength={12}
-                maxLength={72}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
+              <div className="password-field-wrap">
+                <input
+                  type={showConfirm ? "text" : "password"}
+                  minLength={12}
+                  maxLength={72}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                >
+                  {showConfirm ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              </div>
             </label>
             {error && <p className="form-feedback error" role="alert">{error}</p>}
-            <button className="primary-button" type="submit" disabled={busy}>
-              {busy ? "Creating Account…" : "Create Account"}
-            </button>
+            <div>
+              <button className="primary-button" type="submit" disabled={busy}>
+                {busy ? "Creating Account…" : "Create Account"}
+              </button>
+            </div>
           </form>
         ) : (
           <form onSubmit={submitVerify} className="portal-form" noValidate>

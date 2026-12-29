@@ -2,7 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import type { CmsSiteSettings } from "@/lib/cms";
 
-export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
+export function SiteFooter({
+  settings,
+  authenticated = false,
+}: {
+  settings: CmsSiteSettings;
+  authenticated?: boolean;
+}) {
   const parts = settings.brandName.trim().split(/\s+/);
   const firstWord = parts[0] || "BOSTAURUS";
   const restWords = parts.slice(1).join(" ") || "LAB";
@@ -14,7 +20,14 @@ export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
       <div className="shell footer-grid">
         <div className="footer-brand">
           <Link className="footer-logo" href="/">
-            <Image src={settings.logoUrl || "/brand/bostaurus-mark.png"} width={70} height={74} alt="" />
+            <span className="footer-logo-badge">
+              <Image
+                src={settings.logoUrl || "/brand/bostaurus-mark.png"}
+                width={54}
+                height={56}
+                alt={`${settings.brandName} logo`}
+              />
+            </span>
             <span>
               <strong>
                 {firstWord} <em>{restWords}</em>
@@ -29,9 +42,16 @@ export function SiteFooter({ settings }: { settings: CmsSiteSettings }) {
           <Link href="/services">Book a Test</Link>
           <Link href="/packages">Packages</Link>
           <Link href="/serviceability">Check Serviceability</Link>
-          <Link href="/portal/bookings">My Bookings</Link>
-          <Link href="/portal/reports">My Reports</Link>
-          <Link href="/portal/profile">Profile &amp; Addresses</Link>
+          {authenticated ? (
+            <>
+              <Link href="/portal/bookings">My Bookings</Link>
+              <Link href="/portal/reports">My Reports</Link>
+              <Link href="/portal/profile">Profile &amp; Addresses</Link>
+              <Link href="/basket">My Basket</Link>
+            </>
+          ) : (
+            <Link href="/portal/login">Customer Sign In</Link>
+          )}
         </div>
         <div>
           <h3>About &amp; Resources</h3>

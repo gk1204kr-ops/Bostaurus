@@ -1,8 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
 import { DynamicPageSections } from "@/components/dynamic-page-sections";
 import { PageBanner } from "@/components/page-banner";
 import { fetchPublicCms } from "@/lib/cms";
 import { buildPageMetadata } from "@/lib/seo";
+import { toSlug } from "@/lib/slugs";
 
 export async function generateMetadata() {
   const cms = await fetchPublicCms();
@@ -33,16 +35,21 @@ export default async function SectorsPage() {
         <div className="sector-card-grid">
           {cms.sectors.map((sector) => (
             <article key={sector.id}>
-              <div>
-                <Image
-                  src={sector.imageUrl || "/images/figma/crop.png"}
-                  alt={sector.title}
-                  fill
-                  sizes="(max-width: 760px) 100vw, 30vw"
-                />
-              </div>
-              <h2>{sector.title}</h2>
-              <p>{sector.subtitle || sector.description || "Specialized diagnostic testing"}</p>
+              <Link
+                href={`/sectors/${encodeURIComponent(sector.slug || toSlug(sector.title))}`}
+                className="sector-card-link"
+              >
+                <div>
+                  <Image
+                    src={sector.imageUrl || "/images/figma/crop.png"}
+                    alt={sector.title}
+                    fill
+                    sizes="(max-width: 760px) 100vw, 30vw"
+                  />
+                </div>
+                <h2>{sector.title}</h2>
+                <p>{sector.subtitle || sector.description || "Specialized diagnostic testing"}</p>
+              </Link>
             </article>
           ))}
         </div>

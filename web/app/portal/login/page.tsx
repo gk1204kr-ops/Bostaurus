@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { extractPortalError, portalRequest } from "@/lib/portal";
+import { extractPortalError, notifyAuthChanged, portalRequest } from "@/lib/portal";
 
 export default function CustomerLoginPage() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,6 +40,7 @@ export default function CustomerLoginPage() {
         setError("This is the Customer Portal. Staff members must sign in at the Admin Portal.");
         return;
       }
+      notifyAuthChanged();
       const next =
         typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("next")
@@ -67,28 +70,43 @@ export default function CustomerLoginPage() {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="customer@example.com"
+              autoComplete="username"
               required
             />
           </label>
           <label>
             Password
-            <input
-              name="password"
-              type="password"
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="password-field-wrap">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
           </label>
           {error && (
             <p className="form-feedback error" role="alert">
               {error}
             </p>
           )}
-          <button className="primary-button" type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign In"}
-          </button>
+          <div>
+            <button className="primary-button" type="submit" disabled={busy}>
+              {busy ? "Signing in…" : "Sign In"}
+            </button>
+          </div>
         </form>
 
         <div className="inline-actions" style={{ marginTop: 18, justifyContent: "space-between" }}>

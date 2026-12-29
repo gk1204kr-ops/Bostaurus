@@ -21,6 +21,7 @@ const bookingInclude = {
   serviceZone: true,
   customer: { include: { customerProfile: true } },
   items: { orderBy: { displayOrder: "asc" as const } },
+  payments: { orderBy: { createdAt: "desc" as const }, take: 5 },
   reports: {
     include: { sample: true, currentPublishedVersion: true },
     orderBy: [{ createdAt: "asc" as const }],
@@ -35,10 +36,26 @@ function dto(record: BookingRecord, includeCustomer = false) {
       report.currentPublishedVersion?.status === "PUBLISHED" &&
       report.currentPublishedVersion.publishedAt,
   );
+  const payments = Array.isArray((record as { payments?: Array<{ status: string }> }).payments)
+    ? (record as { payments: Array<{ status: string }> }).payments
+    : [];
+  const paymentStatus =
+    ["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(record.status) ||
+    payments.some((p) => p.status === "PAID")
+      ? "PAID"
+      : payments.some((p) => p.status === "PENDING")
+        ? "PENDING"
+        : payments.some((p) => p.status === "FAILED")
+          ? "FAILED"
+          : record.status === "CANCELLED" || record.status === "EXPIRED"
+            ? record.status
+            : "AWAITING_PAYMENT";
   return {
     id: record.id,
     bookingNumber: record.bookingNumber,
     status: record.status,
+    paymentStatus,
+    cancellable: record.status === "AWAITING_PAYMENT",
     sourceAddressId: record.sourceAddressId,
     address: bookingAddressSnapshotSchema.parse(record.addressSnapshot),
     zone: {
@@ -147,15 +164,18 @@ export async function createBooking(
         const addressSnapshot = bookingAddressSnapshotSchema.parse({
           schemaVersion: 1,
           label: address.label,
+          addressType: address.addressType ?? null,
           recipientName: address.recipientName,
           phone: address.phone,
           addressLine1: address.addressLine1,
           addressLine2: address.addressLine2,
           city: address.city,
+          district: address.district ?? null,
           state: address.state,
           postalCode: address.postalCode,
           country: address.country,
           landmark: address.landmark,
+          pickupInstructions: address.pickupInstructions ?? null,
         });
         const resolved = await resolveSelection(tx, input, new Date());
         const nextNum = await tx.$nextSequence("BookingNumberSequence");

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { portalRequest } from "@/lib/portal";
+import { notifyAuthChanged, portalRequest } from "@/lib/portal";
 
 const PORTAL_LINKS = [
   ["/portal/bookings", "My Bookings"],
@@ -22,6 +22,7 @@ export function PortalNav() {
     setBusy(true);
     try {
       await portalRequest("/auth/mobile/logout", { method: "POST" });
+      notifyAuthChanged();
       router.push("/portal/login");
       router.refresh();
     } finally {

@@ -12,6 +12,18 @@ export interface BasketEntry {
 
 const STORAGE_KEY = "bostaurus_web_basket_v1";
 const BASKET_EVENT = "bostaurus:basket";
+const AUTH_EVENT = "bostaurus:auth";
+
+export function notifyAuthChanged() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(AUTH_EVENT));
+}
+
+export function subscribeAuth(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(AUTH_EVENT, onChange);
+  return () => window.removeEventListener(AUTH_EVENT, onChange);
+}
 
 export function readBasket(): BasketEntry[] {
   if (typeof window === "undefined") return [];

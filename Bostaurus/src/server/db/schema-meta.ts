@@ -197,7 +197,7 @@ export const MODEL_LIST: ModelMeta[] = [
     createdAtField: "createdAt",
     updatedAtField: "updatedAt",
     dateFields: ["createdAt", "updatedAt"],
-    defaults: { email: null },
+    defaults: { email: null, alternatePhone: null, companyName: null, customerType: null },
     relations: {
       user: { kind: "belongsTo", targetModel: "user", foreignKey: "userId", targetKey: "id" },
     },
@@ -211,10 +211,13 @@ export const MODEL_LIST: ModelMeta[] = [
     dateFields: ["createdAt", "updatedAt"],
     defaults: {
       label: null,
+      addressType: null,
       phone: null,
       addressLine2: null,
+      district: null,
       country: "IN",
       landmark: null,
+      pickupInstructions: null,
       isDefault: false,
       isActive: true,
     },

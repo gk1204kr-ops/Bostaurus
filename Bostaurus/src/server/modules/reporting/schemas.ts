@@ -61,14 +61,24 @@ export const reportSnapshotSchema = z.object({
   reportNumber: z.string(),
   versionNumber: z.number().int().positive(),
   generatedAt: z.string().datetime(),
+  isDemoSample: z.boolean().optional(),
   laboratory: z.object({
     name: z.literal("Bostaurus Lab"),
     description: z.string(),
     address: z.string().nullable(),
     contact: z.string().nullable(),
   }),
-  customer: z.object({ fullName: z.string() }),
-  booking: z.object({ bookingNumber: z.string() }),
+  customer: z.object({
+    fullName: z.string(),
+    email: z.string().nullable().optional(),
+    phone: z.string().nullable().optional(),
+    companyName: z.string().nullable().optional(),
+    address: z.string().nullable().optional(),
+  }),
+  booking: z.object({
+    bookingNumber: z.string(),
+    createdAt: z.string().optional(),
+  }),
   sample: z.object({
     sampleIdentifier: z.string(),
     accessionNumber: z.string(),
@@ -91,6 +101,8 @@ export const reportSnapshotSchema = z.object({
         testName: z.string(),
         testVersion: z.number().int().positive(),
         completedAt: z.string().datetime(),
+        methodReference: z.string().nullable().optional(),
+        notes: z.string().nullable().optional(),
         results: z.array(resultSchema),
       }),
     )

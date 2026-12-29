@@ -19,7 +19,11 @@ import { getReportStorage, type ReportStorage } from "./storage";
 
 const reportInclude = {
   booking: {
-    include: { serviceZone: true, customer: { include: { customerProfile: true } } },
+    include: {
+      serviceZone: true,
+      customer: { include: { customerProfile: true } },
+      items: { orderBy: { displayOrder: "asc" as const } },
+    },
   },
   sample: true,
   currentVersion: {
@@ -94,12 +98,116 @@ function sampleScope(actor: AccessDto): Prisma.SampleWhereInput {
   return ids ? { booking: { is: { serviceZoneId: { in: ids } } } } : {};
 }
 
-function versionDto(version: ReportRecord["versions"][number]) {
+function formatAddressLine(snapshotRaw: unknown): string | null {
+  if (!snapshotRaw || typeof snapshotRaw !== "object") return null;
+  const a = snapshotRaw as Record<string, unknown>;
+  const parts = [a.addressLine1, a.addressLine2, a.city, a.state, a.postalCode]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim());
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
+function resolveSnapshotForRecord(
+  record: ReportRecord,
+  version: ReportRecord["versions"][number],
+): ReportSnapshot {
+  const parsed = reportSnapshotSchema.safeParse(version.snapshot);
+  if (parsed.success) return parsed.data;
+
+  const raw =
+    version.snapshot && typeof version.snapshot === "object"
+      ? (version.snapshot as Record<string, unknown>)
+      : {};
+  const lab = operationalConfig().lab;
+  const bookingItems = Array.isArray(record.booking.items) ? record.booking.items : [];
+  const firstTestName =
+    (typeof raw.test === "string" && raw.test) ||
+    bookingItems[0]?.testNameSnapshot ||
+    `${record.sample.sampleTypeName} Analysis`;
+  const firstTestCode = bookingItems[0]?.testCodeSnapshot || record.sample.sampleTypeCode;
+  const resultText =
+    typeof raw.result === "string" && raw.result.trim()
+      ? raw.result.trim()
+      : "Recorded summary parameter";
+  const createdIso = (version.generatedAt ?? record.createdAt ?? new Date()).toISOString();
+
+  return reportSnapshotSchema.parse({
+    schemaVersion: 1,
+    reportNumber: record.reportNumber,
+    versionNumber: version.versionNumber,
+    generatedAt: createdIso,
+    isDemoSample: Boolean(raw.demo),
+    laboratory: {
+      name: "Bostaurus Lab",
+      description: "Agricultural Laboratory Testing & Sample Management",
+      address: lab.address,
+      contact: lab.contact,
+    },
+    customer: {
+      fullName:
+        record.booking.customer.customerProfile?.fullName ??
+        record.booking.customer.name,
+      email: record.booking.customer.customerProfile?.email ?? record.booking.customer.email ?? null,
+      phone:
+        record.booking.customer.phone ??
+        ((record.booking.addressSnapshot as { phone?: string | null } | null)?.phone ?? null),
+      companyName: record.booking.customer.customerProfile?.companyName ?? null,
+      address: formatAddressLine(record.booking.addressSnapshot),
+    },
+    booking: {
+      bookingNumber: record.booking.bookingNumber,
+      createdAt: record.booking.createdAt.toISOString(),
+    },
+    sample: {
+      sampleIdentifier: record.sample.sampleIdentifier,
+      accessionNumber: record.sample.accessionNumber ?? record.sample.sampleIdentifier,
+      barcode: record.sample.barcode ?? record.sample.sampleIdentifier,
+      sampleTypeCode: record.sample.sampleTypeCode,
+      sampleTypeName: record.sample.sampleTypeName,
+      specimenContainer: null,
+      receivedQuantity: record.sample.receivedQuantity?.toString() ?? null,
+      quantityUnit: record.sample.quantityUnit ?? null,
+      condition: record.sample.condition ?? "GOOD",
+      collectedAt: record.sample.collectedAt?.toISOString() ?? null,
+      receivedAt: (record.sample.receivedAt ?? record.createdAt).toISOString(),
+      acceptedAt: (record.sample.receivedAt ?? record.sample.updatedAt ?? record.createdAt).toISOString(),
+    },
+    tests: [
+      {
+        labTestId: `${record.id}-summary`,
+        testCode: firstTestCode,
+        testName: firstTestName,
+        testVersion: 1,
+        completedAt: (version.publishedAt ?? version.generatedAt ?? record.createdAt).toISOString(),
+        results: [
+          {
+            parameterCode: "SUMMARY",
+            parameterName: `${firstTestName} Assessment`,
+            resultType: "TEXT",
+            displayValue: resultText,
+            numericValue: null,
+            numericQualifier: null,
+            textValue: resultText,
+            booleanValue: null,
+            qualitativeValue: null,
+            unit: null,
+            referenceMin: null,
+            referenceMax: null,
+            referenceText: "Per Bostaurus lab SOP",
+            displayOrder: 1,
+          },
+        ],
+      },
+    ],
+  });
+}
+
+function versionDto(version: ReportRecord["versions"][number], record?: ReportRecord) {
   return {
     id: version.id,
     versionNumber: version.versionNumber,
     status: version.status,
-    snapshot: reportSnapshotSchema.parse(version.snapshot),
+    snapshot: record ? resolveSnapshotForRecord(record, version) : reportSnapshotSchema.parse(version.snapshot),
     storage: {
       provider: version.storageProvider,
       mimeType: version.mimeType,
@@ -132,10 +240,10 @@ function assertReportIntegrity(record: ReportRecord) {
 function reportDto(record: ReportRecord) {
   assertReportIntegrity(record);
   const current = record.currentVersion
-    ? versionDto(record.currentVersion as ReportRecord["versions"][number])
+    ? versionDto(record.currentVersion as ReportRecord["versions"][number], record)
     : null;
   const published = record.currentPublishedVersion
-    ? versionDto(record.currentPublishedVersion as ReportRecord["versions"][number])
+    ? versionDto(record.currentPublishedVersion as ReportRecord["versions"][number], record)
     : null;
   return {
     id: record.id,
@@ -162,7 +270,7 @@ function reportDto(record: ReportRecord) {
     },
     currentVersion: current,
     currentPublishedVersion: published,
-    versions: record.versions.map(versionDto),
+    versions: record.versions.map((v) => versionDto(v, record)),
     timeline: record.events.map((event) => ({
       id: event.id,
       eventType: event.eventType,
@@ -198,7 +306,7 @@ function customerReportDto(record: ReportRecord) {
       id: published.id,
       versionNumber: published.versionNumber,
       status: published.status,
-      snapshot: reportSnapshotSchema.parse(published.snapshot),
+      snapshot: resolveSnapshotForRecord(record, published as ReportRecord["versions"][number]),
       publishedAt: published.publishedAt,
     },
   };
@@ -268,8 +376,18 @@ function snapshotFor(
     },
     customer: {
       fullName: sample.booking.customer.customerProfile?.fullName ?? sample.booking.customer.name,
+      email: sample.booking.customer.customerProfile?.email ?? sample.booking.customer.email ?? null,
+      phone:
+        ((sample.booking.addressSnapshot as { phone?: string | null } | null)?.phone ??
+          sample.booking.customer.phone ??
+          null),
+      companyName: sample.booking.customer.customerProfile?.companyName ?? null,
+      address: formatAddressLine(sample.booking.addressSnapshot),
     },
-    booking: { bookingNumber: sample.booking.bookingNumber },
+    booking: {
+      bookingNumber: sample.booking.bookingNumber,
+      createdAt: sample.booking.createdAt.toISOString(),
+    },
     sample: {
       sampleIdentifier: context.sampleIdentifier,
       accessionNumber: context.accessionNumber,
@@ -288,12 +406,21 @@ function snapshotFor(
       const values = new Map(
         test.result!.parameters.map((value) => [value.labTestParameterId, value]),
       );
+      const methodRef =
+        test.bookingItem.definitionSnapshot &&
+        typeof test.bookingItem.definitionSnapshot === "object" &&
+        "methodReference" in test.bookingItem.definitionSnapshot &&
+        typeof test.bookingItem.definitionSnapshot.methodReference === "string"
+          ? test.bookingItem.definitionSnapshot.methodReference
+          : null;
       return {
         labTestId: test.id,
         testCode: test.bookingItem.testCodeSnapshot,
         testName: test.bookingItem.testNameSnapshot,
         testVersion: test.testVersion.versionNumber,
         completedAt: test.completedAt!.toISOString(),
+        methodReference: methodRef,
+        notes: sample.notes ?? null,
         results: test.parameters.map((parameter) => {
           const value = values.get(parameter.id);
           if (!value && parameter.isRequiredSnapshot) throw new AppError("REPORT_NOT_ELIGIBLE");
@@ -900,8 +1027,21 @@ export async function getStaffReportFile(
     ? report.versions.find((item) => item.id === versionId)
     : report.currentVersion;
   if (!version) throw new AppError("NOT_FOUND");
+
+  const isBundledDemo =
+    version.storageProvider === "LOCAL" &&
+    /^reports\/demo\/DEMO-RPT-2026-00[1-5]\.pdf$/.test(version.storageKey);
+
+  const bytes = isBundledDemo
+    ? await renderReportPdf(resolveSnapshotForRecord(report, version as ReportRecord["versions"][number]), {
+        verifiedBy: version.verifiedBy?.name ?? "Authorized Reviewer",
+        verifiedAt: version.verifiedAt,
+        publishedAt: version.publishedAt,
+      })
+    : await checkedFile(storage, version);
+
   return {
-    bytes: await checkedFile(storage, version),
+    bytes,
     filename: `${report.reportNumber}-v${version.versionNumber}.pdf`,
     mimeType: version.mimeType,
   };
@@ -926,7 +1066,19 @@ export async function getCustomerReportFile(
   assertReportIntegrity(report);
   const version = report.currentPublishedVersion;
   if (!version || version.status !== "PUBLISHED") throw new AppError("NOT_FOUND");
-  const bytes = await checkedFile(storage, version);
+
+  const isBundledDemo =
+    version.storageProvider === "LOCAL" &&
+    /^reports\/demo\/DEMO-RPT-2026-00[1-5]\.pdf$/.test(version.storageKey);
+
+  const bytes = isBundledDemo
+    ? await renderReportPdf(resolveSnapshotForRecord(report, version as ReportRecord["versions"][number]), {
+        verifiedBy: version.verifiedBy?.name ?? "Authorized Reviewer",
+        verifiedAt: version.verifiedAt,
+        publishedAt: version.publishedAt,
+      })
+    : await checkedFile(storage, version);
+
   await db.auditLog.create({
     data: {
       actorUserId: customerId,

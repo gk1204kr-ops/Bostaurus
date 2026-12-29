@@ -9,6 +9,7 @@ import {
   type PublicPackageItem,
   type PublicTestItem,
 } from "@/lib/cms";
+import { toSlug } from "@/lib/slugs";
 import {
   readBasket,
   subscribeBasket,
@@ -269,13 +270,12 @@ export function Catalogue({
                     >
                       {added ? "In Basket ✓" : "+ Add"}
                     </button>
-                    <button
-                      type="button"
+                    <Link
                       className="view-detail-btn"
-                      onClick={() => setSelectedTest(test)}
+                      href={`/services/${encodeURIComponent(toSlug(test.code))}`}
                     >
                       Details <Icon name="arrow" size={16} />
-                    </button>
+                    </Link>
                   </div>
                 </article>
               );

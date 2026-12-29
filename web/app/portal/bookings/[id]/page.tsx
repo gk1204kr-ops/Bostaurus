@@ -10,21 +10,36 @@ type BookingDetail = {
   id: string;
   bookingNumber: string;
   status: string;
-  paymentStatus: string;
+  paymentStatus?: string;
+  subtotal?: string;
+  discountAmount?: string;
   total: string;
   currency: string;
   createdAt: string;
-  cancellable: boolean;
+  cancellable?: boolean;
   zone: { name: string };
   address: {
+    label?: string | null;
     recipientName: string;
+    phone?: string | null;
     addressLine1: string;
+    addressLine2?: string | null;
+    landmark?: string | null;
     city: string;
     state: string;
     postalCode: string;
   };
-  items: Array<{ id: string; testNameSnapshot: string; priceAmountSnapshot: string }>;
-  reports?: Array<{ id: string; reportNumber: string; status: string }>;
+  items: Array<{
+    id: string;
+    testCode?: string;
+    testName?: string;
+    testNameSnapshot?: string;
+    sourcePackageName?: string | null;
+    unitPrice?: string;
+    priceAmountSnapshot?: string;
+    currency?: string;
+  }>;
+  reports?: Array<{ id: string; reportNumber: string; status?: string; version?: number }>;
 };
 
 type LogisticsData = {
@@ -267,7 +282,7 @@ export default function PortalBookingDetailPage() {
           </p>
         ) : (
           <>
-            <div className="section-heading-line" style={{ marginTop: 12, marginBottom: 16 }}>
+            <div className="portal-heading-bar" style={{ marginTop: 12 }}>
               <div>
                 <p className="portal-eyebrow">BOOKING DETAIL</p>
                 <h1>{booking.bookingNumber}</h1>
@@ -277,7 +292,13 @@ export default function PortalBookingDetailPage() {
               </div>
               <div className="inline-actions">
                 <span className="status-pill">{booking.status.replaceAll("_", " ")}</span>
-                <span className="status-pill is-subtle">{booking.paymentStatus}</span>
+                <span
+                  className={`status-pill ${
+                    booking.paymentStatus === "PAID" ? "is-success" : "is-subtle"
+                  }`}
+                >
+                  {(booking.paymentStatus || booking.status).replaceAll("_", " ")}
+                </span>
               </div>
             </div>
 
@@ -287,14 +308,25 @@ export default function PortalBookingDetailPage() {
             <div className="portal-grid">
               <div>
                 <h3>Booked Tests ({booking.items.length})</h3>
-                {booking.items.map((item) => (
-                  <article key={item.id} className="portal-list-row">
-                    <strong>{item.testNameSnapshot}</strong>
-                    <strong>
-                      {booking.currency} {item.priceAmountSnapshot}
-                    </strong>
-                  </article>
-                ))}
+                {booking.items.map((item) => {
+                  const title = item.testName || item.testNameSnapshot || "Laboratory Test";
+                  const price = item.unitPrice || item.priceAmountSnapshot || "0.00";
+                  return (
+                    <article key={item.id} className="portal-list-row">
+                      <div>
+                        <strong>{title}</strong>
+                        <small>
+                          {[item.testCode, item.sourcePackageName ? `Package: ${item.sourcePackageName}` : null]
+                            .filter(Boolean)
+                            .join(" · ") || "Standard Assay"}
+                        </small>
+                      </div>
+                      <strong>
+                        {item.currency || booking.currency} {price}
+                      </strong>
+                    </article>
+                  );
+                })}
 
                 <div className="portal-section-block">
                   <h3>Sample Logistics &amp; Pickup</h3>
@@ -424,14 +456,51 @@ export default function PortalBookingDetailPage() {
 
               <aside className="portal-summary">
                 <h3>Summary &amp; Actions</h3>
-                <p>
-                  <strong>Total:</strong> {booking.currency} {booking.total}
-                </p>
-                <p>
-                  <strong>Address:</strong> {booking.address.recipientName}, {booking.address.addressLine1},{" "}
-                  {booking.address.city}, {booking.address.state} – {booking.address.postalCode}
-                </p>
-                <div className="inline-actions" style={{ marginTop: 14, flexDirection: "column", alignItems: "stretch" }}>
+                <div style={{ display: "grid", gap: 6 }}>
+                  {booking.subtotal && booking.discountAmount && booking.discountAmount !== "0.00" && (
+                    <>
+                      <p>
+                        <strong>Subtotal:</strong> {booking.currency} {booking.subtotal}
+                      </p>
+                      <p style={{ color: "#15803d" }}>
+                        <strong>Package Savings:</strong> -{booking.currency} {booking.discountAmount}
+                      </p>
+                    </>
+                  )}
+                  <p style={{ fontSize: 16, color: "var(--navy)" }}>
+                    <strong>Total Payable:</strong> {booking.currency} {booking.total}
+                  </p>
+                  <p>
+                    <strong>Payment Status:</strong>{" "}
+                    <span
+                      className={`status-pill ${
+                        booking.paymentStatus === "PAID" ? "is-success" : "is-warn"
+                      }`}
+                    >
+                      {(booking.paymentStatus || booking.status).replaceAll("_", " ")}
+                    </span>
+                  </p>
+                </div>
+
+                <div style={{ paddingTop: 10, borderTop: "1px solid #e2e8f0" }}>
+                  <p style={{ fontWeight: 700, marginBottom: 4, color: "var(--navy)" }}>
+                    Sample Pickup Address {booking.address.label ? `(${booking.address.label})` : ""}
+                  </p>
+                  <p>
+                    {booking.address.recipientName}
+                    {booking.address.phone ? ` · ${booking.address.phone}` : ""}
+                  </p>
+                  <p>
+                    {booking.address.addressLine1}
+                    {booking.address.addressLine2 ? `, ${booking.address.addressLine2}` : ""}
+                    {booking.address.landmark ? `, Near ${booking.address.landmark}` : ""}
+                  </p>
+                  <p>
+                    {booking.address.city}, {booking.address.state} – {booking.address.postalCode}
+                  </p>
+                </div>
+
+                <div className="inline-actions" style={{ marginTop: 8 }}>
                   {booking.status === "AWAITING_PAYMENT" && booking.paymentStatus !== "PAID" && (
                     <button
                       type="button"
@@ -442,10 +511,10 @@ export default function PortalBookingDetailPage() {
                       {busy ? "Processing…" : "Pay Now"}
                     </button>
                   )}
-                  {booking.cancellable && (
+                  {(booking.cancellable || booking.status === "AWAITING_PAYMENT") && (
                     <button
                       type="button"
-                      className="view-detail-btn"
+                      className="btn-danger-outline"
                       disabled={busy}
                       onClick={() => void cancelBooking()}
                     >
