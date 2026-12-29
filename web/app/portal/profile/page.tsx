@@ -69,7 +69,6 @@ export default function PortalProfilePage() {
   const [alternatePhone, setAlternatePhone] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [customerType, setCustomerType] = useState("");
-  const [editingProfile, setEditingProfile] = useState(false);
 
   const [addresses, setAddresses] = useState<AddressData[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -79,7 +78,8 @@ export default function PortalProfilePage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Address Form State (Add or Edit)
+  // Add Address Form vs Focused Edit Modal
+  const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [addressType, setAddressType] = useState("FARM");
@@ -143,7 +143,7 @@ export default function PortalProfilePage() {
     void loadAll();
   }, [loadAll]);
 
-  function resetAddressForm() {
+  function openNewAddressModal() {
     setEditingAddressId(null);
     setAddressType("FARM");
     setLabel("Farm");
@@ -159,6 +159,8 @@ export default function PortalProfilePage() {
     setPostalCode("");
     setPickupInstructions("");
     setMakeDefault(addresses.length === 0);
+    setError("");
+    setAddressModalOpen(true);
   }
 
   function startEditAddress(addr: AddressData) {
@@ -179,6 +181,7 @@ export default function PortalProfilePage() {
     setMakeDefault(addr.isDefault);
     setError("");
     setMessage("");
+    setAddressModalOpen(true);
   }
 
   async function saveProfile(e: FormEvent) {
@@ -229,7 +232,6 @@ export default function PortalProfilePage() {
       }
       setProfile(res.data);
       syncProfileForm(res.data);
-      setEditingProfile(false);
       setMessage("Customer profile updated successfully.");
     } finally {
       setBusy(false);
@@ -289,7 +291,8 @@ export default function PortalProfilePage() {
         setError(extractPortalError(res, "Unable to save address."));
         return;
       }
-      resetAddressForm();
+      setAddressModalOpen(false);
+      setEditingAddressId(null);
       setMessage(editingAddressId ? "Saved pickup address updated." : "New pickup address added.");
       await loadAll();
     } finally {
@@ -327,7 +330,6 @@ export default function PortalProfilePage() {
         return;
       }
       setConfirmDeleteId(null);
-      if (editingAddressId === id) resetAddressForm();
       setMessage("Address removed.");
       await loadAll();
     } finally {
@@ -395,23 +397,22 @@ export default function PortalProfilePage() {
                 <p className="portal-eyebrow">ACCOUNT &amp; CONTACT SETTINGS</p>
                 <h1>Profile, Saved Addresses &amp; Security</h1>
               </div>
-              {!editingProfile && (
-                <button
-                  type="button"
-                  className="outline-button"
-                  onClick={() => setEditingProfile(true)}
-                >
-                  Edit Profile
-                </button>
-              )}
             </div>
 
-            {error && <p className="form-feedback error" role="alert" style={{ marginBottom: 14 }}>{error}</p>}
-            {message && <p className="form-feedback success" role="status" style={{ marginBottom: 14 }}>{message}</p>}
+            {error && (
+              <p className="form-feedback error" role="alert" style={{ marginBottom: 14 }}>
+                {error}
+              </p>
+            )}
+            {message && (
+              <p className="form-feedback success" role="status" style={{ marginBottom: 14 }}>
+                {message}
+              </p>
+            )}
 
             <div className="portal-grid">
               <div>
-                {/* Personal & Organization Information */}
+                {/* Directly Editable Personal & Organization Information */}
                 <section className="detail-info-card">
                   <div className="inline-actions" style={{ justifyContent: "space-between" }}>
                     <h2 style={{ margin: 0, fontSize: 19 }}>Personal &amp; Contact Information</h2>
@@ -426,7 +427,7 @@ export default function PortalProfilePage() {
                         Full Name *
                         <input
                           value={fullName}
-                          disabled={!editingProfile || busy}
+                          disabled={busy}
                           maxLength={160}
                           onChange={(e) => setFullName(e.target.value)}
                           required
@@ -436,7 +437,7 @@ export default function PortalProfilePage() {
                         Email Address {profile?.isEmailVerified ? "(Verified Login Identity)" : ""}
                         <input
                           type="email"
-                          disabled={!editingProfile || Boolean(profile?.isEmailVerified) || busy}
+                          disabled={Boolean(profile?.isEmailVerified) || busy}
                           maxLength={254}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
@@ -449,7 +450,7 @@ export default function PortalProfilePage() {
                         Primary Mobile Number
                         <input
                           type="tel"
-                          disabled={!editingProfile || busy}
+                          disabled={busy}
                           maxLength={20}
                           placeholder="+91 9876543210"
                           value={phoneNumber}
@@ -460,7 +461,7 @@ export default function PortalProfilePage() {
                         Alternate Mobile Number (optional)
                         <input
                           type="tel"
-                          disabled={!editingProfile || busy}
+                          disabled={busy}
                           maxLength={20}
                           placeholder="Optional backup phone"
                           value={alternatePhone}
@@ -473,7 +474,7 @@ export default function PortalProfilePage() {
                       <label>
                         Company / Farm / Mill Name (optional)
                         <input
-                          disabled={!editingProfile || busy}
+                          disabled={busy}
                           maxLength={160}
                           placeholder="e.g. GreenValley Dairy Farm"
                           value={companyName}
@@ -483,7 +484,7 @@ export default function PortalProfilePage() {
                       <label>
                         Customer Type
                         <select
-                          disabled={!editingProfile || busy}
+                          disabled={busy}
                           value={customerType}
                           onChange={(e) => setCustomerType(e.target.value)}
                         >
@@ -497,24 +498,23 @@ export default function PortalProfilePage() {
                       </label>
                     </div>
 
-                    {editingProfile && (
-                      <div className="inline-actions">
-                        <button className="primary-button" type="submit" disabled={busy}>
-                          {busy ? "Saving…" : "Save Changes"}
-                        </button>
-                        <button
-                          type="button"
-                          className="outline-button"
-                          disabled={busy}
-                          onClick={() => {
-                            if (profile) syncProfileForm(profile);
-                            setEditingProfile(false);
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
+                    <div className="inline-actions">
+                      <button className="primary-button" type="submit" disabled={busy}>
+                        {busy ? "Saving…" : "Save Profile Changes"}
+                      </button>
+                      <button
+                        type="button"
+                        className="outline-button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (profile) syncProfileForm(profile);
+                          setError("");
+                          setMessage("");
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </form>
                 </section>
 
@@ -524,16 +524,19 @@ export default function PortalProfilePage() {
                     <h2 style={{ margin: 0, fontSize: 19 }}>
                       Saved Sample Pickup Addresses ({addresses.length})
                     </h2>
-                    {editingAddressId && (
-                      <button type="button" className="view-detail-btn" onClick={resetAddressForm}>
-                        + Add Another Address
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={busy}
+                      onClick={openNewAddressModal}
+                    >
+                      + Add New Address
+                    </button>
                   </div>
 
                   {addresses.length === 0 ? (
                     <div className="portal-empty" style={{ padding: 20 }}>
-                      <p>No saved addresses yet. Add one below for doorstep pickup or courier booking.</p>
+                      <p>No saved addresses yet. Add one for doorstep pickup or courier booking.</p>
                     </div>
                   ) : (
                     addresses.map((addr) => (
@@ -542,7 +545,9 @@ export default function PortalProfilePage() {
                           <div className="inline-actions" style={{ marginBottom: 4 }}>
                             <strong>{addr.label || addr.recipientName}</strong>
                             {addr.addressType && (
-                              <span className="status-pill is-subtle">{addr.addressType.replaceAll("_", " ")}</span>
+                              <span className="status-pill is-subtle">
+                                {addr.addressType.replaceAll("_", " ")}
+                              </span>
                             )}
                             {addr.isDefault && <span className="status-pill is-success">Default</span>}
                           </div>
@@ -614,183 +619,6 @@ export default function PortalProfilePage() {
                       </article>
                     ))
                   )}
-
-                  <form
-                    onSubmit={saveAddressForm}
-                    className="portal-form detail-info-card"
-                    style={{ marginTop: 16 }}
-                    noValidate
-                  >
-                    <h3 style={{ margin: 0, fontSize: 17 }}>
-                      {editingAddressId ? "Edit Saved Pickup Address" : "Add New Pickup Address"}
-                    </h3>
-                    <div className="portal-form-row-2">
-                      <label>
-                        Address Type
-                        <select value={addressType} onChange={(e) => setAddressType(e.target.value)}>
-                          {ADDRESS_TYPES.map(([val, text]) => (
-                            <option key={val} value={val}>
-                              {text}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Address Label (Home, Farm, Lab…)
-                        <input
-                          placeholder="e.g. North Dairy Shed"
-                          maxLength={80}
-                          value={label}
-                          onChange={(e) => setLabel(e.target.value)}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="portal-form-row-2">
-                      <label>
-                        Contact Person Name *
-                        <input
-                          placeholder="Full name at pickup location"
-                          maxLength={160}
-                          value={recipientName}
-                          onChange={(e) => setRecipientName(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Contact Mobile Number
-                        <input
-                          type="tel"
-                          placeholder="+91 9876543210"
-                          maxLength={24}
-                          value={addrPhone}
-                          onChange={(e) => setAddrPhone(e.target.value)}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="portal-form-row-2">
-                      <label>
-                        Address Line 1 *
-                        <input
-                          placeholder="House / Plot / Farm / Street"
-                          maxLength={240}
-                          value={addressLine1}
-                          onChange={(e) => setAddressLine1(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Address Line 2 (optional)
-                        <input
-                          placeholder="Area / Locality / Industrial Estate"
-                          maxLength={240}
-                          value={addressLine2}
-                          onChange={(e) => setAddressLine2(e.target.value)}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="portal-form-row-3">
-                      <label>
-                        Landmark (optional)
-                        <input
-                          placeholder="Near Milk Chilling Unit"
-                          maxLength={160}
-                          value={landmark}
-                          onChange={(e) => setLandmark(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        City / Town *
-                        <input
-                          placeholder="City"
-                          maxLength={100}
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        District (optional)
-                        <input
-                          placeholder="District"
-                          maxLength={100}
-                          value={district}
-                          onChange={(e) => setDistrict(e.target.value)}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="portal-form-row-3">
-                      <label>
-                        State *
-                        <input
-                          placeholder="State"
-                          maxLength={100}
-                          value={stateName}
-                          onChange={(e) => setStateName(e.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Country Code
-                        <input
-                          placeholder="IN"
-                          maxLength={2}
-                          value={country}
-                          onChange={(e) => setCountry(e.target.value.toUpperCase())}
-                        />
-                      </label>
-                      <label>
-                        6-Digit PIN Code *
-                        <input
-                          placeholder="226001"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={postalCode}
-                          onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          required
-                        />
-                      </label>
-                    </div>
-
-                    <label>
-                      Sample Pickup Instructions (optional)
-                      <textarea
-                        rows={2}
-                        maxLength={300}
-                        placeholder="Gate timing, cold-box location, or call upon arrival instructions"
-                        value={pickupInstructions}
-                        onChange={(e) => setPickupInstructions(e.target.value)}
-                      />
-                    </label>
-
-                    <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <input
-                        type="checkbox"
-                        style={{ width: "auto" }}
-                        checked={makeDefault}
-                        onChange={(e) => setMakeDefault(e.target.checked)}
-                      />
-                      Set as my default sample pickup address
-                    </label>
-
-                    <div className="inline-actions">
-                      <button type="submit" className="primary-button" disabled={busy}>
-                        {busy
-                          ? "Saving…"
-                          : editingAddressId
-                            ? "Update Address"
-                            : "Add Pickup Address"}
-                      </button>
-                      {editingAddressId && (
-                        <button type="button" className="outline-button" onClick={resetAddressForm}>
-                          Cancel Edit
-                        </button>
-                      )}
-                    </div>
-                  </form>
                 </section>
               </div>
 
@@ -893,6 +721,205 @@ export default function PortalProfilePage() {
           </>
         )}
       </div>
+
+      {/* Focused Add / Edit Pickup Address Modal */}
+      {addressModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={editingAddressId ? "Edit Saved Pickup Address" : "Add New Pickup Address"}>
+          <div className="modal-card" style={{ width: "min(680px, 100%)" }}>
+            <div className="modal-head">
+              <div>
+                <span>{editingAddressId ? "EDIT SAVED PICKUP ADDRESS" : "NEW PICKUP ADDRESS"}</span>
+                <h3>{editingAddressId ? `Editing "${label || recipientName}"` : "Add Pickup Address"}</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setAddressModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            {error && (
+              <p className="form-feedback error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <form onSubmit={saveAddressForm} className="portal-form" noValidate>
+              <div className="portal-form-row-2">
+                <label>
+                  Address Type
+                  <select value={addressType} onChange={(e) => setAddressType(e.target.value)}>
+                    {ADDRESS_TYPES.map(([val, text]) => (
+                      <option key={val} value={val}>
+                        {text}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Address Label (Home, Farm, Lab…)
+                  <input
+                    placeholder="e.g. North Dairy Shed"
+                    maxLength={80}
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="portal-form-row-2">
+                <label>
+                  Contact Person Name *
+                  <input
+                    placeholder="Full name at pickup location"
+                    maxLength={160}
+                    value={recipientName}
+                    onChange={(e) => setRecipientName(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Contact Mobile Number
+                  <input
+                    type="tel"
+                    placeholder="+91 9876543210"
+                    maxLength={24}
+                    value={addrPhone}
+                    onChange={(e) => setAddrPhone(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="portal-form-row-2">
+                <label>
+                  Address Line 1 *
+                  <input
+                    placeholder="House / Plot / Farm / Street"
+                    maxLength={240}
+                    value={addressLine1}
+                    onChange={(e) => setAddressLine1(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Address Line 2 (optional)
+                  <input
+                    placeholder="Area / Locality / Industrial Estate"
+                    maxLength={240}
+                    value={addressLine2}
+                    onChange={(e) => setAddressLine2(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="portal-form-row-3">
+                <label>
+                  Landmark (optional)
+                  <input
+                    placeholder="Near Milk Chilling Unit"
+                    maxLength={160}
+                    value={landmark}
+                    onChange={(e) => setLandmark(e.target.value)}
+                  />
+                </label>
+                <label>
+                  City / Town *
+                  <input
+                    placeholder="City"
+                    maxLength={100}
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  District (optional)
+                  <input
+                    placeholder="District"
+                    maxLength={100}
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="portal-form-row-3">
+                <label>
+                  State *
+                  <input
+                    placeholder="State"
+                    maxLength={100}
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Country Code
+                  <input
+                    placeholder="IN"
+                    maxLength={2}
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value.toUpperCase())}
+                  />
+                </label>
+                <label>
+                  6-Digit PIN Code *
+                  <input
+                    placeholder="226001"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    required
+                  />
+                </label>
+              </div>
+
+              <label>
+                Sample Pickup Instructions (optional)
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  placeholder="Gate timing, cold-box location, or call upon arrival instructions"
+                  value={pickupInstructions}
+                  onChange={(e) => setPickupInstructions(e.target.value)}
+                />
+              </label>
+
+              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={makeDefault}
+                  onChange={(e) => setMakeDefault(e.target.checked)}
+                />
+                Set as my default sample pickup address
+              </label>
+
+              <div className="inline-actions">
+                <button type="submit" className="primary-button" disabled={busy}>
+                  {busy
+                    ? "Saving…"
+                    : editingAddressId
+                      ? "Save Address Changes"
+                      : "Add Pickup Address"}
+                </button>
+                <button
+                  type="button"
+                  className="outline-button"
+                  disabled={busy}
+                  onClick={() => setAddressModalOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

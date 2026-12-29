@@ -7,6 +7,7 @@ import {
   cmsPageSeoSchema,
   validateSectionContentRequirements,
 } from "@/server/modules/cms/page-schemas";
+import { cmsSiteSettingsPatchSchema } from "@/server/modules/cms/schemas";
 
 const cmsHomeEditor: AccessDto = {
   id: "cms-editor-1",
@@ -122,6 +123,22 @@ describe("CMS section validation, mandatory image checks & XSS protection", () =
       cmsPageSeoSchema.parse({
         metaTitle: "Services | Bostaurus Lab",
         metaDescription: "Explore Bostaurus testing services <script>bad()</script>",
+      }),
+    ).toThrow();
+  });
+
+  it("allows partial page-level settings patches and rejects empty/unsafe patches", () => {
+    const parsed = cmsSiteSettingsPatchSchema.parse({
+      servicesBannerTitle: "Our Testing Services",
+      servicesBannerSubtitle: "Precision agri analytics",
+      servicesBannerImageUrl: "/images/figma/services-banner.png",
+    });
+    expect(parsed.servicesBannerTitle).toBe("Our Testing Services");
+
+    expect(() => cmsSiteSettingsPatchSchema.parse({})).toThrow();
+    expect(() =>
+      cmsSiteSettingsPatchSchema.parse({
+        heroCtaHref: "javascript:alert(1)",
       }),
     ).toThrow();
   });

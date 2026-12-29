@@ -3,6 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CmsImageField, CMS_IMAGE_SPECS } from "./cms-image-field";
+import {
+  CmsLivePagePanel,
+  getLivePageItemCount,
+  type LiveCmsBundle,
+} from "./cms-live-page-panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Icon } from "@/components/ui/icon";
 import { extractApiErrorMessage } from "@/lib/form-validation";
@@ -202,11 +207,15 @@ export function CmsPageBuilder({
   configs,
   sectionsByPage,
   capabilities,
+  liveCms,
+  canManageCoreCms,
 }: {
   allowedKeys: string[];
   configs: Record<string, BuilderPageConfig>;
   sectionsByPage: Record<string, BuilderPageSection[]>;
   capabilities: BuilderCapabilities;
+  liveCms: LiveCmsBundle;
+  canManageCoreCms: boolean;
 }) {
   const router = useRouter();
   const visibleCore = CORE_PAGES.filter((p) => allowedKeys.includes(p.key));
@@ -527,7 +536,8 @@ export function CmsPageBuilder({
         <p className="studio-rail-label">Main Website Pages</p>
         <div className="studio-page-list">
           {visibleCore.map((p) => {
-            const count = (sectionsByPage[p.key] ?? []).length;
+            const count =
+              getLivePageItemCount(p.key, liveCms) + (sectionsByPage[p.key] ?? []).length;
             return (
               <button
                 key={p.key}
@@ -549,7 +559,8 @@ export function CmsPageBuilder({
             </p>
             <div className="studio-page-list">
               {visibleExtra.map((p) => {
-                const count = (sectionsByPage[p.key] ?? []).length;
+                const count =
+                  getLivePageItemCount(p.key, liveCms) + (sectionsByPage[p.key] ?? []).length;
                 return (
                   <button
                     key={p.key}
@@ -1006,12 +1017,20 @@ export function CmsPageBuilder({
           </section>
         )}
 
+        {/* Live Website Content & Banners Panel */}
+        <CmsLivePagePanel
+          key={activeKey}
+          pageKey={activeKey}
+          live={liveCms}
+          canManage={canManageCoreCms}
+        />
+
         {/* Friendly Visual Section Cards */}
         <section className="overview-panel management-panel">
           <div className="cms-modal-head" style={{ marginBottom: 14 }}>
             <div>
               <h3 style={{ margin: 0 }}>
-                Sections on {activeSeo?.label ?? activeKey} ({currentSections.length})
+                Custom Sections Added to {activeSeo?.label ?? activeKey} ({currentSections.length})
               </h3>
               <p className="muted-note">
                 Drag blocks to change order on the website, preview drafts, or publish updates.

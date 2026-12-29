@@ -131,6 +131,10 @@ export const cmsSiteSettingsSchema = z.object({
   contactIntroBody: optionalText(400),
 });
 
+export const cmsSiteSettingsPatchSchema = cmsSiteSettingsSchema
+  .partial()
+  .refine((obj) => Object.keys(obj).length > 0, "Provide at least one setting field to update.");
+
 export const cmsBannerSchema = z.object({
   title: trimmed(140),
   subtitle: trimmed(320),

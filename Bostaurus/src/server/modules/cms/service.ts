@@ -30,7 +30,7 @@ import {
   cmsResourceSchema,
   cmsSectionSchema,
   cmsSectorSchema,
-  cmsSiteSettingsSchema,
+  cmsSiteSettingsPatchSchema,
   publicEnquirySchema,
   type CmsResourceKind,
 } from "./schemas";
@@ -94,12 +94,19 @@ export async function updateSiteSettings(
   requestId: string,
 ) {
   authorize(await loadAccess(db, actorId), "CMS:MANAGE");
-  const input = parseInput(cmsSiteSettingsSchema, raw);
+  const patch = parseInput(cmsSiteSettingsPatchSchema, raw);
   await ensureCmsInitialized(db);
+  const existing = await db.cmsSiteSettings.findUnique({ where: { id: "default" } });
+  const merged = {
+    ...DEFAULT_SITE_SETTINGS,
+    ...(existing ?? {}),
+    ...patch,
+    id: "default",
+  };
   const updated = await db.cmsSiteSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", ...input },
-    update: input,
+    create: merged,
+    update: patch,
   });
   await db.auditLog.create({
     data: {
