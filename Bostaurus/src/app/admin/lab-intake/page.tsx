@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <div className="page-container">
       <p className="eyebrow">OPERATIONS / LAB INTAKE</p>
-      <h1>Lab intake</h1>
+      <h1>Lab Intake</h1>
       <p>Record receipt, then accept and accession or reject each sample.</p>
       <form className="filter-panel" method="get">
         <label>

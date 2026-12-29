@@ -551,12 +551,31 @@ class PackageDetailScreen extends ConsumerWidget {
             if (item.tests.isEmpty)
               const Text('No tests listed for this package.'),
             ...item.tests.map(
-              (test) => Card(
-                child: ListTile(
-                  title: Text(test.name),
-                  subtitle: Text(test.category?.name ?? ''),
-                  onTap: () =>
-                      context.push('/tests/${Uri.encodeComponent(test.code)}'),
+              (test) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InteractiveScaleCard(
+                  padding: const EdgeInsets.all(14),
+                  onTap: () => context.push('/tests/${Uri.encodeComponent(test.code)}'),
+                  child: Row(
+                    children: [
+                      _TestImage(test: test, size: 52),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(test.name, style: Theme.of(context).textTheme.titleMedium),
+                            if (test.category?.name != null)
+                              Text(
+                                test.category!.name,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: BostaurusTheme.muted),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -599,9 +618,12 @@ class _TestImage extends StatelessWidget {
             width: size,
             height: size,
             color: BostaurusTheme.pale,
-            child: Icon(
-              categoryIcon(test.category?.name),
-              color: BostaurusTheme.blue,
+            padding: const EdgeInsets.all(6),
+            child: Center(
+              child: CategoryTileBadge(
+                name: test.category?.name ?? test.name,
+                size: size * 0.72,
+              ),
             ),
           )
         : Image.network(
@@ -613,9 +635,12 @@ class _TestImage extends StatelessWidget {
               width: size,
               height: size,
               color: BostaurusTheme.pale,
-              child: const Icon(
-                Icons.science_outlined,
-                color: BostaurusTheme.blue,
+              padding: const EdgeInsets.all(6),
+              child: Center(
+                child: CategoryTileBadge(
+                  name: test.category?.name ?? test.name,
+                  size: size * 0.72,
+                ),
               ),
             ),
           ),

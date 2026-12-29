@@ -233,7 +233,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               children: [
                 Expanded(
                   child: _ProfileShortcut(
-                    icon: Icons.calendar_month_outlined,
+                    icon: Icons.calendar_month_rounded,
+                    color: BostaurusTheme.blue,
                     title: 'My Bookings',
                     onTap: () => context.go('/bookings'),
                   ),
@@ -241,7 +242,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _ProfileShortcut(
-                    icon: Icons.description_outlined,
+                    icon: Icons.assignment_turned_in_rounded,
+                    color: BostaurusTheme.emerald,
                     title: 'Reports',
                     onTap: () => context.go('/reports'),
                   ),
@@ -255,22 +257,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const ListTile(
                     title: Text(
                       'Contact details',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(
-                      Icons.phone_outlined,
+                    leading: const LivelyIconBadge(
+                      icon: Icons.phone_rounded,
                       color: BostaurusTheme.accent,
+                      size: 40,
+                      iconSize: 20,
                     ),
                     title: const Text('Phone'),
                     subtitle: Text(customer.phone ?? 'Not added'),
                   ),
                   if (customer.email != null)
                     ListTile(
-                      leading: const Icon(
-                        Icons.mail_outline,
-                        color: BostaurusTheme.accent,
+                      leading: const LivelyIconBadge(
+                        icon: Icons.mail_rounded,
+                        color: BostaurusTheme.blue,
+                        size: 40,
+                        iconSize: 20,
                       ),
                       title: const Text('Email'),
                       subtitle: Text(customer.email!),
@@ -283,27 +289,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.notifications_outlined),
+                    leading: const LivelyIconBadge(
+                      icon: Icons.notifications_rounded,
+                      color: BostaurusTheme.warning,
+                      size: 38,
+                      iconSize: 19,
+                    ),
                     title: const Text('Notifications'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push('/notifications'),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.edit_outlined),
+                    leading: const LivelyIconBadge(
+                      icon: Icons.edit_rounded,
+                      color: BostaurusTheme.blue,
+                      size: 38,
+                      iconSize: 19,
+                    ),
                     title: const Text('Edit profile'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push('/profile/edit'),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.location_on_outlined),
+                    leading: const LivelyIconBadge(
+                      icon: Icons.location_on_rounded,
+                      color: BostaurusTheme.emerald,
+                      size: 38,
+                      iconSize: 19,
+                    ),
                     title: const Text('Addresses'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push('/addresses'),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.local_shipping_outlined),
+                    leading: const LivelyIconBadge(
+                      icon: Icons.local_shipping_rounded,
+                      color: BostaurusTheme.accent,
+                      size: 38,
+                      iconSize: 19,
+                    ),
                     title: const Text('Serviceability'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push('/serviceability'),
                   ),
                 ],
@@ -423,32 +449,25 @@ class _ProfileHeader extends StatelessWidget {
 class _ProfileShortcut extends StatelessWidget {
   const _ProfileShortcut({
     required this.icon,
+    required this.color,
     required this.title,
     required this.onTap,
   });
   final IconData icon;
+  final Color color;
   final String title;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          children: [
-            CircleAvatar(
-              backgroundColor: BostaurusTheme.pale,
-              child: Icon(icon, color: BostaurusTheme.accent),
-            ),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
+  Widget build(BuildContext context) => InteractiveScaleCard(
+    padding: const EdgeInsets.all(16),
+    onTap: onTap,
+    child: Column(
+      children: [
+        LivelyIconBadge(icon: icon, color: color, size: 44, iconSize: 22),
+        const SizedBox(height: 10),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ],
     ),
   );
 }

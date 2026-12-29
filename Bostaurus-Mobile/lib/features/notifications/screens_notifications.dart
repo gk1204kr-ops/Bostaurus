@@ -92,42 +92,83 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       );
                     }
                     final item = data.items[index];
-                    return Card(
-                      child: ListTile(
-                        leading: Icon(
-                          item.unread
-                              ? Icons.notifications_active_outlined
-                              : Icons.notifications_none,
-                        ),
-                        title: Text(
-                          item.title,
-                          style: TextStyle(
-                            fontWeight: item.unread
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${item.body}\n${item.createdAt.toLocal()}',
-                        ),
-                        isThreeLine: true,
-                        onTap: () async {
-                          try {
-                            if (item.unread) {
-                              await ref
-                                  .read(notificationRepositoryProvider)
-                                  .markRead(item.id);
-                            }
-                            if (!mounted) return;
-                            ref.invalidate(notificationsProvider);
-                            final path = safeNotificationPath(item.path);
-                            if (path != null && context.mounted) {
-                              await context.push(path);
-                            }
-                          } catch (error) {
-                            if (context.mounted) showError(context, error);
+                    return InteractiveScaleCard(
+                      padding: const EdgeInsets.all(14),
+                      borderColor: item.unread
+                          ? BostaurusTheme.accent.withValues(alpha: 0.45)
+                          : BostaurusTheme.border,
+                      onTap: () async {
+                        try {
+                          if (item.unread) {
+                            await ref
+                                .read(notificationRepositoryProvider)
+                                .markRead(item.id);
                           }
-                        },
+                          if (!mounted) return;
+                          ref.invalidate(notificationsProvider);
+                          final path = safeNotificationPath(item.path);
+                          if (path != null && context.mounted) {
+                            await context.push(path);
+                          }
+                        } catch (error) {
+                          if (context.mounted) showError(context, error);
+                        }
+                      },
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LivelyIconBadge(
+                            icon: item.unread
+                                ? Icons.notifications_active_rounded
+                                : Icons.notifications_none_rounded,
+                            color: item.unread
+                                ? BostaurusTheme.accent
+                                : BostaurusTheme.muted,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.title,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: item.unread
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: BostaurusTheme.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    if (item.unread)
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: BostaurusTheme.accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item.body,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal()),
+                                  style: const TextStyle(fontSize: 11, color: BostaurusTheme.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },

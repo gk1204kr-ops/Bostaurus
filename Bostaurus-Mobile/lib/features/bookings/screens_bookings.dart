@@ -58,29 +58,50 @@ class BasketScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   ...selections.map(
-                    (selection) => Card(
-                      child: ListTile(
-                        leading: Icon(
-                          selection.kind == BasketKind.package
-                              ? Icons.inventory_2_outlined
-                              : Icons.science_outlined,
-                        ),
-                        title: Text(selection.name),
-                        subtitle: Text(
-                          [
-                            selection.kind == BasketKind.package
-                                ? 'Package · ${selection.coveredTestCodes.length} tests'
-                                : 'Individual test',
-                            if (selection.price != null)
-                              selection.price!.display,
-                          ].join('  •  '),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Remove selection',
-                          onPressed: () => ref
-                              .read(basketProvider.notifier)
-                              .remove(selection.kind, selection.id),
-                          icon: const Icon(Icons.close),
+                    (selection) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: InteractiveScaleCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            LivelyIconBadge(
+                              icon: selection.kind == BasketKind.package
+                                  ? Icons.inventory_2_rounded
+                                  : Icons.biotech_rounded,
+                              color: selection.kind == BasketKind.package
+                                  ? BostaurusTheme.emerald
+                                  : BostaurusTheme.blue,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    selection.name,
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    [
+                                      selection.kind == BasketKind.package
+                                          ? 'Package · ${selection.coveredTestCodes.length} tests'
+                                          : 'Individual test',
+                                      if (selection.price != null) selection.price!.display,
+                                    ].join('  •  '),
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove selection',
+                              onPressed: () => ref
+                                  .read(basketProvider.notifier)
+                                  .remove(selection.kind, selection.id),
+                              icon: const Icon(Icons.delete_outline_rounded, color: BostaurusTheme.danger),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -400,36 +421,79 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
             : ListView(
                 children: [
                   ...result.items.map(
-                    (booking) => Card(
-                      child: ListTile(
-                        title: Text(booking.bookingNumber),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 8),
-                            BostaurusStatusBadge(
-                              booking.status,
-                              label: booking.statusLabel,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '${booking.items.length} tests · ${booking.zoneName}',
-                            ),
-                            Text(
-                              MaterialLocalizations.of(
-                                context,
-                              ).formatMediumDate(booking.createdAt.toLocal()),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              booking.total.display,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
+                    (booking) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: InteractiveScaleCard(
+                        padding: const EdgeInsets.all(16),
                         onTap: () => context.push(
                           '/bookings/${Uri.encodeComponent(booking.id)}',
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                LivelyIconBadge(
+                                  icon: Icons.science_rounded,
+                                  color: booking.reportStatus == 'REPORT_AVAILABLE'
+                                      ? BostaurusTheme.emerald
+                                      : BostaurusTheme.blue,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        booking.bookingNumber,
+                                        style: Theme.of(context).textTheme.titleMedium,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${booking.items.length} tests · ${booking.zoneName}',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                BostaurusStatusBadge(
+                                  booking.status,
+                                  label: booking.statusLabel,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            LiveBookingStepper(
+                              status: booking.status,
+                              reportAvailable: booking.reportStatus == 'REPORT_AVAILABLE',
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Text(
+                                  MaterialLocalizations.of(
+                                    context,
+                                  ).formatMediumDate(booking.createdAt.toLocal()),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  booking.total.display,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: BostaurusTheme.navy,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 14,
+                                  color: BostaurusTheme.muted,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -502,7 +566,7 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Laboratory report',
+          'Laboratory Report',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),

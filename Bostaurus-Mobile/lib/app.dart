@@ -498,17 +498,17 @@ class CustomerShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const paths = ['/home', '/bookings', '/tests', '/reports', '/profile'];
-    const labels = ['Home', 'Bookings', 'Book Test', 'Reports', 'Profile'];
+    const labels = ['Home', 'My Bookings', 'Book Test', 'Reports', 'Profile'];
     const icons = [
       Icons.home_outlined,
-      Icons.receipt_long_outlined,
+      Icons.shopping_bag_outlined,
       Icons.add_rounded,
       Icons.description_outlined,
       Icons.person_outline_rounded,
     ];
     const activeIcons = [
       Icons.home_rounded,
-      Icons.receipt_long_rounded,
+      Icons.shopping_bag_rounded,
       Icons.add_rounded,
       Icons.description_rounded,
       Icons.person_rounded,
@@ -669,25 +669,32 @@ class CustomerShell extends ConsumerWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (i == 2)
-                                  Container(
-                                    width: 54,
-                                    height: 54,
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          BostaurusTheme.blue,
-                                          BostaurusTheme.navy,
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
+                                  Transform.translate(
+                                    offset: const Offset(0, -10),
+                                    child: Container(
+                                      width: 56,
+                                      height: 56,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFF133466),
+                                            BostaurusTheme.navy,
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 3,
+                                        ),
+                                        boxShadow: const [BostaurusTheme.floatingShadow],
                                       ),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [BostaurusTheme.floatingShadow],
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_rounded,
-                                      color: Colors.white,
-                                      size: 34,
+                                      child: const Icon(
+                                        Icons.add_rounded,
+                                        color: Colors.white,
+                                        size: 32,
+                                      ),
                                     ),
                                   )
                                 else

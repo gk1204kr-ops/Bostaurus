@@ -244,8 +244,172 @@ Color categoryTint(String? name) {
   if (text.contains('soil') || text.contains('plant')) return BostaurusTheme.emerald;
   if (text.contains('water')) return BostaurusTheme.accent;
   if (text.contains('feed') || text.contains('nutri')) return const Color(0xFF2855A3);
+  if (text.contains('molass') || text.contains('sugar')) return const Color(0xFF0284C7);
   if (text.contains('mycotox')) return BostaurusTheme.review;
   return BostaurusTheme.blue;
+}
+
+class LivelyIconBadge extends StatelessWidget {
+  const LivelyIconBadge({
+    required this.icon,
+    this.color = BostaurusTheme.blue,
+    this.size = 44,
+    this.iconSize = 22,
+    this.radius = 13,
+    super.key,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+  final double iconSize;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: [color.withValues(alpha: 0.18), color.withValues(alpha: 0.06)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: color.withValues(alpha: 0.16)),
+    ),
+    child: Icon(icon, color: color, size: iconSize),
+  );
+}
+
+class CategoryTileBadge extends StatelessWidget {
+  const CategoryTileBadge({required this.name, this.size = 46, super.key});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = name.toLowerCase();
+    if (s.contains('wheat') || s.contains('grain') || s.contains('seed') || s.contains('cereal')) {
+      return Image.asset(
+        'assets/images/icon_wheat.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+      );
+    }
+    if (s.contains('feed') || s.contains('ration') || s.contains('fodder')) {
+      return Image.asset(
+        'assets/images/icon_feed.jpg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+      );
+    }
+    if (s.contains('water') || s.contains('dairy') || s.contains('milk') || s.contains('liquid')) {
+      return CustomPaint(
+        size: Size.square(size * 0.84),
+        painter: _GlossyWaterDropPainter(),
+      );
+    }
+    if (s.contains('molass') || s.contains('sugar') || s.contains('chem')) {
+      return CustomPaint(
+        size: Size.square(size * 0.86),
+        painter: _LabTubeDropPainter(),
+      );
+    }
+    final tint = categoryTint(name);
+    return LivelyIconBadge(
+      icon: categoryIcon(name),
+      color: tint,
+      size: size,
+      iconSize: size * 0.56,
+      radius: 14,
+    );
+  }
+}
+
+class _GlossyWaterDropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(w * 0.5, h * 0.04)
+      ..cubicTo(w * 0.22, h * 0.42, w * 0.14, h * 0.62, w * 0.14, h * 0.72)
+      ..arcToPoint(
+        Offset(w * 0.86, h * 0.72),
+        radius: Radius.circular(w * 0.36),
+        clockwise: false,
+      )
+      ..cubicTo(w * 0.86, h * 0.62, w * 0.78, h * 0.42, w * 0.5, h * 0.04)
+      ..close();
+
+    final rect = Offset.zero & size;
+    final fill = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF4FD1FF), Color(0xFF0A7AFF), Color(0xFF054B9C)],
+      ).createShader(rect);
+    canvas.drawShadow(path, const Color(0x400A7AFF), 4, true);
+    canvas.drawPath(path, fill);
+
+    final highlight = Paint()
+      ..color = Colors.white.withValues(alpha: 0.68)
+      ..style = PaintingStyle.fill;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.37, h * 0.61), width: w * 0.11, height: h * 0.19),
+      highlight,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _LabTubeDropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = BostaurusTheme.navy
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final fillTube = Paint()..color = const Color(0xFFBAE6FD);
+    final tubeRect = RRect.fromRectAndCorners(
+      Rect.fromLTWH(w * 0.22, h * 0.16, w * 0.24, h * 0.72),
+      bottomLeft: const Radius.circular(10),
+      bottomRight: const Radius.circular(10),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromLTWH(w * 0.24, h * 0.45, w * 0.20, h * 0.41),
+        bottomLeft: const Radius.circular(8),
+        bottomRight: const Radius.circular(8),
+      ),
+      fillTube,
+    );
+    canvas.drawRRect(tubeRect, stroke);
+    canvas.drawLine(Offset(w * 0.17, h * 0.16), Offset(w * 0.51, h * 0.16), stroke);
+
+    final glassCenter = Offset(w * 0.63, h * 0.48);
+    final glassFill = Paint()..color = const Color(0xFFE0F2FE);
+    canvas.drawCircle(glassCenter, w * 0.20, glassFill);
+    canvas.drawCircle(glassCenter, w * 0.20, stroke);
+    canvas.drawLine(
+      Offset(w * 0.76, h * 0.62),
+      Offset(w * 0.92, h * 0.80),
+      stroke..strokeWidth = 2.8,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class CategoryVisual extends StatelessWidget {

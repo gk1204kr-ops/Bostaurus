@@ -490,10 +490,13 @@ main {
 }
 .eyebrow {
   color: var(--primary);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1.4px;
-  font-weight: 600;
-  margin-bottom: 12px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+.page-container > h1 {
+  margin: 0 0 8px;
 }
 .page-title {
   display: flex;
@@ -501,6 +504,9 @@ main {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 22px;
+}
+.page-title h1 {
+  margin: 0 0 6px;
 }
 .page-title p {
   color: var(--muted);
@@ -526,10 +532,16 @@ main {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow);
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
 }
 .management-panel {
-  padding: 22px;
+  padding: 22px 24px;
   margin-top: 20px;
+}
+.studio-canvas .management-panel {
+  margin-top: 0;
 }
 .management-panel h2 {
   font-size: 19px;
@@ -2471,9 +2483,13 @@ td a.action-pill:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--elevated);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .cms-image-preview-col {
   width: 100%;
+  min-width: 0;
 }
 .cms-image-preview,
 .cms-image-empty {
@@ -2498,6 +2514,7 @@ td a.action-pill:hover {
 .cms-image-controls {
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 .cms-image-controls label {
   margin: 0;
@@ -2531,6 +2548,7 @@ td a.action-pill:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
+  overflow-wrap: break-word;
 }
 .cms-upload-guide strong {
   color: var(--heading);
@@ -2620,6 +2638,32 @@ td a.action-pill:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.cms-form-grid > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.cms-form-grid label {
+  margin-bottom: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.cms-form-grid input,
+.cms-form-grid select,
+.cms-form-grid textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.cms-form-grid .cms-image-field {
+  grid-column: 1 / -1;
+}
+.cms-form-stack,
+.management-panel .form-stack {
+  max-width: 100%;
+  width: 100%;
 }
 .cms-form-grid .full-span {
   grid-column: 1 / -1;
@@ -2985,6 +3029,8 @@ td a.action-pill:hover {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  padding: 20px 24px;
+  box-sizing: border-box;
 }
 .studio-topbar-card > div:first-child {
   min-width: 0;
@@ -3070,6 +3116,23 @@ td a.action-pill:hover {
   border-radius: var(--radius-sm);
   background: var(--elevated);
   cursor: grab;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.studio-block-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cms-live-item-row {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.cms-live-item-meta strong,
+.studio-block-body strong,
+.studio-block-body small {
+  overflow-wrap: anywhere;
 }
 .studio-block-thumb {
   width: 74px;

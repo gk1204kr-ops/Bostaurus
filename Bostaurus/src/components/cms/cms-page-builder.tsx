@@ -591,7 +591,7 @@ export function CmsPageBuilder({
           </div>
         )}
 
-        <section className="overview-panel studio-topbar-card">
+        <section className="overview-panel management-panel studio-topbar-card">
           <div>
             <p className="eyebrow">EDITING WEBSITE ROUTE: {activeSeo?.routePath ?? `/${activeKey}`}</p>
             <h2 style={{ margin: "2px 0 4px" }}>{activeSeo?.label ?? activeKey.toUpperCase()}</h2>

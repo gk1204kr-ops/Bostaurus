@@ -170,18 +170,18 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;bor
 .view-detail-btn:hover { background: var(--blue); color: var(--white); }
 .catalogue-packages { margin-top: 28px; }
 .catalogue-packages h3 { font-size: 19px; color: var(--navy); margin: 0 0 14px; }
-.package-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.package-card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 8px; box-shadow: var(--shadow); }
+.package-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 20px; }
+.package-card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 9px; box-shadow: var(--shadow); min-width: 0; box-sizing: border-box; }
 .package-code { font-size: 11px; font-weight: 800; color: var(--blue); letter-spacing: .04em; }
-.package-card p { margin: 0; font-size: 13px; color: var(--body); }
-.package-card small { font-size: 12px; color: var(--muted); }
-.package-card-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
-.package-card-foot > strong { white-space: nowrap; font-size: 16px; color: var(--navy); }
-.package-card-foot .inline-actions { flex-wrap: nowrap; gap: 8px; }
+.package-card p { margin: 0; font-size: 13.5px; color: var(--body); line-height: 1.5; }
+.package-card small { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.package-card-foot { display: grid; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.package-card-foot > strong { white-space: nowrap; font-size: 18px; font-weight: 800; color: var(--navy); }
+.package-card-foot .inline-actions { display: grid; grid-template-columns: auto 1fr; gap: 8px; width: 100%; }
 .package-card-foot .primary-button,
 .package-card-foot .add-basket-btn,
 .package-card-foot .basket-added-btn,
-.package-card-foot .view-detail-btn { min-height: 36px; height: 36px; padding: 6px 12px; font-size: 12.5px; border-radius: 8px; margin-left: 0; white-space: nowrap; }
+.package-card-foot .view-detail-btn { min-height: 38px; height: 38px; padding: 0 14px; font-size: 13px; border-radius: 8px; margin-left: 0; white-space: nowrap; width: 100%; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(18, 59, 117, 0.45); display: grid; place-items: center; padding: 20px; z-index: 200; }
 .modal-card { width: min(560px, 100%); max-height: 88vh; overflow-y: auto; background: var(--white); border-radius: 18px; padding: 26px; box-shadow: 0 24px 48px rgba(18, 59, 117, 0.22); display: grid; gap: 16px; }
@@ -236,8 +236,8 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #dc262
 .catalogue-view-tabs button.active { background: #0f3b78; color: #ffffff; border-color: #0f3b78; }
 
 .inline-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.test-list .inline-actions { margin-left: auto; flex-shrink: 0; flex-wrap: nowrap; }
-.add-basket-btn, .basket-added-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 13px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; border: 1px solid #0f3b78; white-space: nowrap; }
+.test-list .inline-actions { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
+.test-list .view-detail-btn, .add-basket-btn, .basket-added-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; min-height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; border: 1px solid #0f3b78; white-space: nowrap; text-decoration: none; margin-left: 0; box-sizing: border-box; }
 .add-basket-btn { background: #ffffff; color: #0f3b78; }
 .add-basket-btn:hover { background: #eff6ff; }
 .basket-added-btn { background: #dcfce7; color: #166534; border-color: #86efac; }

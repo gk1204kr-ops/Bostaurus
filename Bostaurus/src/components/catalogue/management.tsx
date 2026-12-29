@@ -60,6 +60,12 @@ export function ReferenceManagement({
 }) {
   const [selected, setSelected] = useState<CatalogueItem | null>(null);
 
+  const singularLabel: Record<"categories" | "sample-types" | "parameters", string> = {
+    categories: "Category",
+    "sample-types": "Sample Type",
+    parameters: "Parameter",
+  };
+
   return (
     <Mutation>
       {({ busy, save, message }) => (
@@ -67,7 +73,7 @@ export function ReferenceManagement({
           {canManage && (
             <section className="overview-panel management-panel">
               <h2>
-                {selected ? "Edit" : "Create"} {kind.replace("-", " ").slice(0, -1)}
+                {selected ? "Edit" : "Create"} {singularLabel[kind]}
               </h2>
               <form
                 key={selected?.id ?? "new"}

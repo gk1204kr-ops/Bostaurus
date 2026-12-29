@@ -24,10 +24,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const ready = query.queue === "READY_TO_GENERATE";
   return (
     <div className="page-container">
-      <p className="eyebrow">LABORATORY / REPORTS</p>
+      <p className="eyebrow">LABORATORY / LABORATORY REPORT</p>
       <div className="page-title">
         <div>
-          <h1>Laboratory reports</h1>
+          <h1>Laboratory Report</h1>
           <p>One immutable, versioned report per accepted sample.</p>
         </div>
       </div>

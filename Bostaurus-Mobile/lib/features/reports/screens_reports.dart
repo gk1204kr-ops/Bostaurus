@@ -211,12 +211,12 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 FilledButton.icon(
                   onPressed: (_opening || _saving) ? null : () => _open(report),
                   icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: Text(_opening ? 'Opening PDF…' : 'Open PDF'),
+                  label: Text(_opening ? 'Opening PDF…' : 'Download and open PDF'),
                 ),
                 OutlinedButton.icon(
                   onPressed: (_opening || _saving) ? null : () => _download(report),
                   icon: const Icon(Icons.download_outlined),
-                  label: Text(_saving ? 'Downloading…' : 'Download PDF'),
+                  label: Text(_saving ? 'Downloading…' : 'Save Offline Copy'),
                 ),
               ],
             ),

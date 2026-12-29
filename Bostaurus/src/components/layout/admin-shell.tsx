@@ -41,7 +41,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       },
       { label: "Bookings", href: "/admin/bookings", icon: "bookings", permission: "BOOKING:VIEW" },
       {
-        label: "Pickup requests",
+        label: "Pickup Requests",
         href: "/admin/pickup-requests",
         icon: "pickup",
         permission: "LOGISTICS:VIEW",
@@ -54,7 +54,7 @@ const groups: { label: string; items: NavItem[] }[] = [
       },
       { label: "Samples", href: "/admin/samples", icon: "samples", permission: "SAMPLE:INTAKE" },
       {
-        label: "Lab intake",
+        label: "Lab Intake",
         href: "/admin/lab-intake",
         icon: "intake",
         permission: "SAMPLE:INTAKE",
@@ -65,12 +65,12 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Laboratory",
     items: [
       {
-        label: "Work queue",
+        label: "Work Queue",
         href: "/admin/laboratory",
         icon: "laboratory",
         permission: "LAB_TEST:VIEW",
       },
-      { label: "Reports", href: "/admin/reports", icon: "reports", permission: "REPORT:VIEW" },
+      { label: "Laboratory Report", href: "/admin/reports", icon: "reports", permission: "REPORT:VIEW" },
     ],
   },
   {
@@ -89,7 +89,7 @@ const groups: { label: string; items: NavItem[] }[] = [
         permission: "CATALOGUE:VIEW",
       },
       {
-        label: "Sample types",
+        label: "Sample Types",
         href: "/admin/catalogue/sample-types",
         icon: "samples",
         permission: "CATALOGUE:VIEW",
@@ -131,20 +131,20 @@ const groups: { label: string; items: NavItem[] }[] = [
         superOnly: true,
       },
       {
-        label: "Service areas",
+        label: "Service Areas",
         href: "/admin/service-areas",
         icon: "zones",
         permission: "SERVICEABILITY:VIEW",
       },
       {
-        label: "Staff & access",
+        label: "Staff & Access",
         href: "/admin/staff",
         icon: "customers",
         permission: "STAFF:VIEW",
         superOnly: true,
       },
       {
-        label: "Audit log",
+        label: "Audit Log",
         href: "/admin/audit",
         icon: "audit",
         permission: "AUDIT:VIEW",
